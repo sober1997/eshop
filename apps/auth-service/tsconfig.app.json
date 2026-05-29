@@ -6,7 +6,7 @@
     "rootDir": "../../", // all files in includes must be covered by rootDir
     "tsBuildInfoFile": "dist/tsconfig.app.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "../../packages/**/*.ts"],
+  "include": ["src/**/*.ts", "../../packages/**/*.ts", "../../prisma/generated/**/*.ts"],
   "exclude": [
     "out-tsc",
     "dist",
