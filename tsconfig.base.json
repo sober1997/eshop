@@ -17,6 +17,10 @@
     "strict": true,
     "target": "es2022",
     "customConditions": ["@eshop/source"],
-    "types": ["node"]
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@packages/*": ["packages/*"],
+    }
   }
 }

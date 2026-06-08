@@ -5,7 +5,8 @@
     "types": [
       "jest",
       "node"
-    ]
+    ],
+    "ignoreDeprecations": "5.0",
   },
   "include": [
     "jest.config.ts",

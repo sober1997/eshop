@@ -18,7 +18,7 @@ const transporter = nodemailer.createTransport({
 
 // Render an EJS email template
 const renderEmailTemplate = async(templateName: string, data: Record<string,any>): Promise<string> => {
-    const templatePath = path.join(process.cwd(), "auth-service", "src", "utils", "email-templates", `${templateName}.ejs`);
+    const templatePath = path.join(process.cwd(), "apps", "auth-service", "src", "utils", "email-templates", `${templateName}.ejs`);
     return ejs.renderFile(templatePath, data);
 };
 
@@ -27,12 +27,17 @@ const renderEmailTemplate = async(templateName: string, data: Record<string,any>
 
 export const sendEmail = async(to:string, tempplateName: string, subject: string, data: Record<string, any>) => {
     try {
+        if(!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+            const err = new Error('Missing SMTP credentials: set SMTP_USER and SMTP_PASSWORD');
+            console.error("Error sending email:", err);
+            throw err;
+        }
         const html = await renderEmailTemplate(tempplateName, data);
 
         await transporter.sendMail({ from:`<${process.env.SMTP_USER}>`, to, subject, html});
         return true;
     } catch (error) {
         console.error("Error sending email:", error);
-        return false;
+        throw error;
     }
 }

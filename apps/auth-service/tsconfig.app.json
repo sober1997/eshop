@@ -1,12 +1,13 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "dist",
-    "types": ["node"],
+    "ignoreDeprecations": "5.0",
+    "outDir": "out-tsc/auth-service",
+    "types": ["node", "express"],
     "rootDir": "../../", // all files in includes must be covered by rootDir
-    "tsBuildInfoFile": "dist/tsconfig.app.tsbuildinfo"
+    "tsBuildInfoFile": "out-tsc/auth-service/tsconfig.app.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "../../packages/**/*.ts", "../../prisma/generated/**/*.ts"],
+  "include": ["src/**/*.ts", "../../packages/**/*.ts", "../../prisma/generated/**/*.ts", "src/**/*.json"],
   "exclude": [
     "out-tsc",
     "dist",

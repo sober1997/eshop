@@ -1,7 +1,11 @@
 import express from "express";
 import cors from "cors";
-import { errorMiddleware } from "../../../packages/error-hanlder/error-middleware"; // to import file in other project, we need to add it in include field in tsconfig.app.json
+import { errorMiddleware } from "@packages/error-hanlder/error-middleware"; // to import file in other project, we need to add it in include field in tsconfig.app.json
 import cookieParser from "cookie-parser";
+import router from "./routes/auth.router"
+import swaggerUi from "swagger-ui-express"
+
+const swaggerDocument = require("./swagger-output.json");
 const host = process.env.HOST ?? "localhost";
 const port = process.env.PORT ? Number(process.env.PORT) : 6001;
 
@@ -22,10 +26,20 @@ app.get("/", (req, res) => {
   res.send({ message: "Hello API" });
 });
 
+//  Routes
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.get("/docs-json", (req, res) => {
+  res.json(swaggerDocument);
+});
+
+app.use("/api", router);
+
 app.use(errorMiddleware);
 
 const server = app.listen(port, () => {
   console.log(`Auth service is running at http://${host}:${port}/api`);
+  console.log(`Swagger Docs available at http://${host}:${port}/api-docs`);
 });
 
 server.on("error", (err) => {
