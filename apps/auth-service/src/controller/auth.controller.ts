@@ -1,6 +1,6 @@
 // Register a new user
 import { NextFunction, Request, Response } from "express";
-import { validationRegistrationData, checkOtpRestrictions,trackOtpRequests, sendOtp, verifyOtp } from "../utils/auth.helper";
+import { validationRegistrationData, checkOtpRestrictions,trackOtpRequests, sendOtp, verifyOtp, handleForgotPassword, verifyForgetPasswordOtp} from "../utils/auth.helper";
 import prisma from "@packages/libs/prisma";
 import { AuthError, ValidationError } from "@packages/error-hanlder";
 import bcrypy from "bcryptjs";
@@ -58,6 +58,7 @@ export const verifyUser = async(req: Request, res: Response, next: NextFunction)
     }
 };
 
+// Login user
 export const loginUser = async(req: Request, res: Response, next: NextFunction) => {
     try {
         const {email, password} = req.body;
@@ -66,7 +67,7 @@ export const loginUser = async(req: Request, res: Response, next: NextFunction) 
         }
         const existingUser = await prisma.users.findUnique({ where: { email } });
         if (!existingUser) {
-            return next(new AuthError("Invalid email or password"));
+            return next(new AuthError("User does not exist with this email"));
         }
         const isPasswordValid = await bcrypy.compare(password, existingUser.password!);
         if(!isPasswordValid) {
@@ -89,3 +90,46 @@ export const loginUser = async(req: Request, res: Response, next: NextFunction) 
         return next(error);
     }
 };
+
+// user forget password
+export const userForgotPassword = async(req: Request, res: Response, next: NextFunction) => {
+    await handleForgotPassword(req, res, next, "user");
+};
+
+// Verify forget password otp
+export const verifyForgotPassword = async(req: Request, res: Response, next: NextFunction) => {
+    await verifyForgetPasswordOtp(req, res, next);
+};
+
+// Reset user password
+export const resetUserPassword = async(req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { email, newPassword } = req.body;
+        if (!email || !newPassword) {
+            return next(new ValidationError("Email and new password are required"));
+        }
+
+        const user = await prisma.users.findUnique({ where: { email } }); 
+        if(!user) {
+            return next(new ValidationError(`No account found with user and ${email}!`));
+        }
+
+        // compare new password with old password
+        const isSamePassword = await bcrypy.compare(newPassword, user.password!);
+        if (isSamePassword) return new ValidationError("New password cannot be the same as the old password");
+
+        // hash the new password and update in database
+        const hashedPassword = await bcrypy.hash(newPassword, 10);
+        await prisma.users.update({
+            where: { email },
+            data: { password: hashedPassword }
+        });
+        res.status(200).json({
+            success: true,
+            message: "Password reset successfully"
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
