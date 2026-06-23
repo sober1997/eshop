@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import proxy from "express-http-proxy";
 import morgan from "morgan";
-import { rateLimit, ipKeyGenerator } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 import swaggerUi from "swagger-ui-express";
 import axios from "axios";
 import cookieParser from "cookie-parser";
@@ -29,7 +29,7 @@ const limiter = rateLimit({
   message: { error: "Too many requests, please try again later!" },
   standardHeaders: true,
   legacyHeaders: true,
-  keyGenerator: (req) => ipKeyGenerator(req.ip ?? '')
+  keyGenerator: (req: any) => req.ip,
 });
 
 app.use(limiter);
@@ -40,11 +40,10 @@ app.get("/gateway-health", (req, res) => {
   res.send({ message: "Welcome to api-gateway!" });
 });
 
-app.use("/", proxy("http://localhost:6001"));
+app.use("/", proxy("http://localhost:6001")); // forward request in http://localhost:8080 to http://localhost:6001, which is an end point in auth-service
 
 const port = process.env.PORT || 8080;
 const server = app.listen(port, () => {
   console.log(`Listening at http://localhost:${port}/api`);
 });
 server.on("error", console.error);
-
