@@ -10,6 +10,7 @@
   "private": true,
   "dependencies": {
     "@prisma/client": "6.19",
+    "@tanstack/react-query": "^5.101.1",
     "axios": "^1.16.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
@@ -27,6 +28,7 @@
     "prisma": "6.19",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "react-hook-form": "^7.80.0",
     "swagger-autogen": "^2.23.7",
     "swagger-ui-express": "^5.0.1"
   },
