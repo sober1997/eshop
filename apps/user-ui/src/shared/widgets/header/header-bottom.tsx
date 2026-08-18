@@ -6,10 +6,12 @@ import Link from "next/link";
 import HeartIcon from "../../../assets/svgs/heart-icon";
 import ProfileIcon from "../../../assets/svgs/profile-icon";
 import CartIcon from "../../../assets/svgs/cart-icon";
+import useUser from "apps/user-ui/src/hooks/useUser";
 
 function HeaderBottom() {
   const [show, setShow] = useState(false);
   const [isSticky, setIsSticky] = useState(false);
+  const { user, isLoading } = useUser();
 
   // Track scroll position
   useEffect(() => {
@@ -57,7 +59,7 @@ function HeaderBottom() {
             </Link>
           ))}
         </div>
-        <div className="flex items-center gap-5 pb-2">
+        {/* <div className="flex items-center gap-5 pb-2">
           <div
             className={`flex items-center gap-4 transition-opacity duration-300 ${
               isSticky ? "opacity-100" : "opacity-0"
@@ -86,6 +88,55 @@ function HeaderBottom() {
               </div>
             </Link>
           </div>
+        </div> */}
+        <div>
+          {isSticky && (
+            <div className="flex items-center gap-8">
+              {!isLoading && user ? (
+                <>
+                  <Link
+                    href={"/profile"}
+                    className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
+                  >
+                    <ProfileIcon />
+                  </Link>
+                  <Link href={"/profile"}>
+                    <span className="block font-medium">Hello,</span>
+                    <span className="font-semibold">
+                      {user?.name?.split(" ")[0]}
+                    </span>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href={"/login"}
+                    className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
+                  >
+                    <ProfileIcon />
+                  </Link>
+                  <Link href={"/login"}>
+                    <span className="block font-medium">Hello,</span>
+                    <span className="font-semibold">
+                      {isLoading ? "..." : "Sign In"}
+                    </span>
+                  </Link>
+                </>
+              )}
+              <Link href={"/wishlist"} className="relative">
+                <HeartIcon />
+                <div className="w-5 h-5 border-2 border-white bg-red-500 rounded-full flex items-center justify-center absolute top-[-10px] right-[-10px]">
+                  <span className="text-white font-medium text-sm">0</span>
+                </div>
+              </Link>
+              <Link href={"/cart"} className="relative">
+                <CartIcon />
+                <div className="w-5 h-5 border-2 border-white bg-red-500 rounded-full flex items-center justify-center absolute top-[-10px] right-[-10px]">
+                  <span className="text-white font-medium text-sm">0</span>
+                </div>
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 // Register a new user
 import { NextFunction, Request, Response } from "express";
 import {
-  validationRegistrationData,
+  validateRegistrationData,
   checkOtpRestrictions,
   trackOtpRequests,
   sendOtp,
@@ -11,9 +11,15 @@ import {
 } from "../utils/auth.helper";
 import prisma from "@packages/libs/prisma";
 import { AuthError, ValidationError } from "@packages/error-handler";
-import bcrypy from "bcryptjs";
-import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
+import jwt, { JsonWebTokenError } from "jsonwebtoken";
 import { setCookie } from "../utils/cookies/setCookie";
+import Stripe from "stripe";
+import { Account } from "node_modules/stripe/cjs/resources";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+  apiVersion: "2026-07-29.dahlia",
+});
 
 export const userRegistration = async (
   req: Request,
@@ -21,7 +27,7 @@ export const userRegistration = async (
   next: NextFunction,
 ) => {
   try {
-    validationRegistrationData(req.body, "user");
+    validateRegistrationData(req.body, "user");
     const { name, email } = req.body;
     const existingUser = await prisma.users.findUnique({
       where: { email },
@@ -30,8 +36,8 @@ export const userRegistration = async (
       return next(new ValidationError("User already exists with this email"));
     }
 
-    await checkOtpRestrictions(email, next);
-    await trackOtpRequests(email, next);
+    await checkOtpRestrictions(email);
+    await trackOtpRequests(email);
     await sendOtp(name, email, "user-activation-mail");
 
     res.status(200).json({
@@ -60,7 +66,7 @@ export const verifyUser = async (
       return next(new ValidationError("User already exists with this email"));
     }
 
-    await verifyOtp(email, otp, next);
+    await verifyOtp(email, otp);
     const hashedPassword = await bcrypy.hash(password, 10);
 
     const user = await prisma.users.create({
@@ -91,7 +97,7 @@ export const loginUser = async (
     if (!existingUser) {
       return next(new AuthError("User does not exist with this email"));
     }
-    const isPasswordValid = await bcrypy.compare(
+    const isPasswordValid = await bcrypt.compare(
       password,
       existingUser.password!,
     );
@@ -100,19 +106,19 @@ export const loginUser = async (
     }
     // Generate access and refresh token
     const accessToken = jwt.sign(
-      { userId: existingUser.id, role: "user" },
+      { id: existingUser.id, role: "user" },
       process.env.ACCESS_TOKEN_SECRET as string,
       { expiresIn: "15m" },
     );
     const refreshToken = jwt.sign(
-      { userId: existingUser.id, role: "user" },
+      { id: existingUser.id, role: "user" },
       process.env.REFRESH_TOKEN_SECRET as string,
       { expiresIn: "7d" },
     );
 
     // store the refresh and access token in an http only secure cookie
-    setCookie(res, "accessToken", accessToken);
-    setCookie(res, "refreshToken", refreshToken);
+    setCookie(res, "access_token", accessToken);
+    setCookie(res, "refresh_token", refreshToken);
     res.status(200).json({
       success: true,
       message: "Login successful",
@@ -127,22 +133,81 @@ export const loginUser = async (
   }
 };
 
+// refresh token user
+export const refreshToken = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const refreshToken = req.cookies.refresh_token;
+    if (!refreshToken)
+      return new ValidationError("Unauthorized! No refresh token.");
+
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.REFRESH_TOKEN_SECRET as string,
+    ) as { id: string; role: string };
+
+    if (!decoded || !decoded.id || !decoded.role) {
+      return new JsonWebTokenError("Forbidden! Invalid refresh token.");
+    }
+
+    // let account;
+    // if(decoded.role === "user")
+    const user = await prisma.users.findUnique({ where: { id: decoded.id } });
+    if (!user) return new AuthError("Forbidden! User/Seller not found!");
+
+    const newAccessToken = jwt.sign(
+      { id: decoded.id, role: decoded.role },
+      process.env.ACCESS_TOKEN_SECRET as string,
+      { expiresIn: "15m" },
+    );
+
+    setCookie(res, "access_token", newAccessToken);
+    return res.status(201).json({ success: true });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// get logged in user
+export const getUser = async (req: any, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user;
+    res.status(201).json({
+      success: true,
+      user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // user forget password
 export const userForgotPassword = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  await handleForgotPassword(req, res, next, "user");
+  try {
+    await handleForgotPassword(req, res, "user");
+  } catch (error) {
+    return next(error);
+  }
 };
 
 // Verify forget password otp
-export const verifyForgotPassword = async (
+export const verifyUserForgotPassword = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  await verifyForgetPasswordOtp(req, res, next);
+  try {
+    await verifyForgetPasswordOtp(req, res);
+  } catch (error) {
+    return next(error);
+  }
 };
 
 // Reset user password
@@ -167,8 +232,10 @@ export const resetUserPassword = async (
     // compare new password with old password
     const isSamePassword = await bcrypy.compare(newPassword, user.password!);
     if (isSamePassword)
-      return new ValidationError(
-        "New password cannot be the same as the old password",
+      return next(
+        new ValidationError(
+          "New password cannot be the same as the old password",
+        ),
       );
 
     // hash the new password and update in database
@@ -183,5 +250,230 @@ export const resetUserPassword = async (
     });
   } catch (error) {
     return next(error);
+  }
+};
+
+// register a new seller
+export const registerSeller = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    validateRegistrationData(req.body, "seller");
+    const { name, email } = req.body;
+    const existingSeller = await prisma.sellers.findUnique({
+      where: { email },
+    });
+    if (existingSeller) {
+      throw new ValidationError("Seller already exists with this email");
+    }
+
+    await checkOtpRestrictions(email);
+    await trackOtpRequests(email);
+    await sendOtp(name, email, "seller-activation");
+    res
+      .status(200)
+      .json({ message: "OTP sent to email. Please verify your account." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// verify seller with OTP
+export const verifySeller = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { email, otp, password, name, phone_number, country } = req.body;
+    if (!email || !otp || !password || !name || !phone_number || !country)
+      return next(new ValidationError("All fields are required!"));
+    const existingSeller = await prisma.sellers.findUnique({
+      where: { email },
+    });
+    if (existingSeller)
+      return next(
+        new ValidationError("Seller already exists with this email!"),
+      );
+    await verifyOtp(email, otp);
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const seller = await prisma.sellers.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        country,
+        phone_number,
+      },
+    });
+
+    res
+      .status(201)
+      .json({ seller, message: "Seller registered successfully!" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// creat a new shop
+export const createShop = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { name, bio, address, opening_hours, website, category, sellerId } =
+      req.body;
+    if (
+      !name ||
+      !bio ||
+      !address ||
+      !opening_hours ||
+      !website ||
+      !category ||
+      !sellerId
+    ) {
+      return next(new ValidationError("All fields are required!"));
+    }
+
+    const shopData: any = {
+      name,
+      bio,
+      address,
+      opening_hours,
+      category,
+      sellerId,
+    };
+
+    if (website && website.trim() !== "") {
+      shopData.website = website;
+    }
+
+    const shop = await prisma.shops.create({
+      data: shopData,
+    });
+
+    res.status(201).json({
+      success: true,
+      shop,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// create stripe connect account link
+export const createStripeConnectLink = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { sellerId } = req.body;
+    if (!sellerId) return next(new ValidationError("Seller ID is required!"));
+
+    const seller = await prisma.sellers.findUnique({
+      where: {
+        id: sellerId,
+      },
+    });
+    if (!seller) {
+      return next(new ValidationError("Seller is not available with this id!"));
+    }
+
+    const account = await stripe.account.create({
+      type: "express",
+      email: seller?.email,
+      country: "CA",
+      capabilities: {
+        card_payments: { requested: true },
+        transfers: { requested: true },
+      },
+    });
+
+    await prisma.sellers.update({
+      where: {
+        id: sellerId,
+      },
+      data: {
+        stripeId: account.id,
+      },
+    });
+
+    const accountLink = await stripe.accountLinks.create({
+      account: account.id,
+      refresh_url: `http://localhost:3000/success`,
+      return_url: `http://localhost:3000/success`,
+      type: "account_onboarding",
+    });
+
+    res.json({ url: accountLink.url });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// login seller
+export const loginSeller = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return next(new ValidationError("Email and password are required"));
+    }
+    const seller = await prisma.sellers.findUnique({ where: { email } });
+    if (!seller) {
+      return next(new ValidationError("Invalid email or password!"));
+    }
+    const isMatch = await bcrypt.compare(password, seller.password!);
+    if (!isMatch) {
+      return next(new ValidationError("Invalid email or password"));
+    }
+    // Generate access and refresh token
+    const accessToken = jwt.sign(
+      { id: seller.id, role: "seller" },
+      process.env.ACCESS_TOKEN_SECRET as string,
+      { expiresIn: "15m" },
+    );
+    const refreshToken = jwt.sign(
+      { id: seller.id, role: "seller" },
+      process.env.REFRESH_TOKEN_SECRET as string,
+      { expiresIn: "7d" },
+    );
+
+    // store the refresh and access token in an http only secure cookie
+    setCookie(res, "seller_access_token", accessToken);
+    setCookie(res, "seller_refresh_token", refreshToken);
+    res.status(200).json({
+      success: true,
+      message: "Login successful",
+      user: {
+        id: seller.id,
+        name: seller.name,
+        email: seller.email,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// get logged in seller
+export const getSeller = async (
+  res: any,
+  req: Response,
+  next: NextFunction,
+) => {
+  try {
+    const seller = res.seller;
+    res.status(201).json({ success: true, seller });
+  } catch (error) {
+    next(error);
   }
 };

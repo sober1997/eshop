@@ -1,6 +1,9 @@
 "use client";
+import { useMutation } from "@tanstack/react-query";
 import GoogleButton from "apps/user-ui/src/shared/components/google-button";
+import axios, { AxiosError } from "axios";
 import { Eye, EyeOff } from "lucide-react";
+import { withCoalescedInvoke } from "next/dist/lib/coalesced-function";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
@@ -23,10 +26,33 @@ const Login = () => {
     formState: { errors },
   } = useForm<FormData>();
 
-  const onSubmit = (data: FormData) => {};
+  const loginMutation = useMutation({
+    mutationFn: async (data: FormData) => {
+      const response = await axios.post(
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/login-user`,
+        data,
+        { withCredentials: true },
+      );
+      return response.data;
+    },
+    onSuccess: (data) => {
+      setServerError(null);
+      router.push("/");
+    },
+    onError: (error: AxiosError) => {
+      const errorMessage =
+        (error.response?.data as { message?: string })?.message ||
+        "Invalid credentials!";
+      setServerError(errorMessage);
+    },
+  });
+
+  const onSubmit = (data: FormData) => {
+    loginMutation.mutate(data);
+  };
   return (
     <div className="w-full py-10 min-h-[85vh] bg-[#f1f1f1]">
-      <h1 className="text-4xl font-poppins font-semibold text-black text-center">
+      <h1 className="text-4xl font-Poppins font-semibold text-black text-center">
         {" "}
         Login
       </h1>
@@ -35,7 +61,7 @@ const Login = () => {
       </p>
       <div className="w-full flex justify-center">
         <div className="md:w-[480px] p-8 bg-white shadow rounded-lg">
-          <h3 className="text-sxl font-semibold text-center mb-2">
+          <h3 className="text-3xl font-semibold text-center mb-2">
             Login to Eshop
           </h3>
           <p className="text-center text-gray-500 mb-4">
@@ -60,7 +86,7 @@ const Login = () => {
               {...register("email", {
                 required: "Email is required",
                 pattern: {
-                  value: /^ [a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
+                  value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
                   message: "Invalid Email Address",
                 },
               })}
@@ -114,9 +140,10 @@ const Login = () => {
             </div>
             <button
               type="submit"
+              disabled={loginMutation.isPending}
               className="w-full text-lg cursor-pointer bg-black text-white py-2 rounded-lg"
             >
-              Login
+              {loginMutation?.isPending ? "Logging in..." : "Login"}
             </button>
             {serverError && (
               <p className="text-red-500 text-sm mt-2">{serverError}</p>

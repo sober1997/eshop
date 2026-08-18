@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import React, { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import axios, { AxiosError } from "axios";
+import { verify } from "node:crypto";
 
 type FormData = {
   name: string;
@@ -46,7 +47,7 @@ const Signup = () => {
   const signupMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/user-registration`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/seller-registration`,
         data,
       );
       return response.data;
@@ -57,6 +58,23 @@ const Signup = () => {
       setCanResend(false);
       setTimer(60);
       startResendTimer();
+    },
+  });
+
+  const verifyOtpMutation = useMutation({
+    mutationFn: async () => {
+      if (!userData) return;
+      const response = await axios.post(
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-seller`,
+        {
+          ...userData,
+          otp: otp.join(""),
+        },
+      );
+      return response.data;
+    },
+    onSuccess: () => {
+      router.push("/login");
     },
   });
 
@@ -84,10 +102,14 @@ const Signup = () => {
     }
   };
 
-  const resendOtp = () => {};
+  const resendOtp = () => {
+    if (userData) {
+      signupMutation.mutate(userData);
+    }
+  };
   return (
     <div className="w-full py-10 min-h-[85vh] bg-[#f1f1f1]">
-      <h1 className="text-4xl font-poppins font-semibold text-black text-center">
+      <h1 className="text-4xl font-Poppins font-semibold text-black text-center">
         {" "}
         Signup
       </h1>
@@ -96,7 +118,7 @@ const Signup = () => {
       </p>
       <div className="w-full flex justify-center">
         <div className="md:w-[480px] p-8 bg-white shadow rounded-lg">
-          <h3 className="text-sxl font-semibold text-center mb-2">
+          <h3 className="text-3xl font-semibold text-center mb-2">
             Signup to Eshop
           </h3>
           <p className="text-center text-gray-500 mb-4">
@@ -180,13 +202,11 @@ const Signup = () => {
               )}
               <button
                 type="submit"
+                disabled={signupMutation.isPending}
                 className="w-full text-lg cursor-pointer mt-4 bg-black text-white py-2 rounded-lg"
               >
-                Signup
+                {signupMutation.isPending ? "Signing up..." : "Signup"}
               </button>
-              {serverError && (
-                <p className="text-red-500 text-sm mt-2">{serverError}</p>
-              )}
             </form>
           ) : (
             <div>
@@ -209,8 +229,12 @@ const Signup = () => {
                   />
                 ))}
               </div>
-              <button className="w-full mt-4 text-lg cursor-pointer bg-blue-500 text-white py-2 rounded-lg">
-                Verify OTP
+              <button
+                className="w-full mt-4 text-lg cursor-pointer bg-blue-500 text-white py-2 rounded-lg"
+                disabled={verifyOtpMutation.isPending}
+                onClick={() => verifyOtpMutation.mutate()}
+              >
+                {verifyOtpMutation.isPending ? "Verifying..." : "Verify OTP"}
               </button>
               <p className="text-center text-sm mt-4">
                 {canResend ? (
@@ -224,6 +248,13 @@ const Signup = () => {
                   `Resend OTP in ${timer}s`
                 )}
               </p>
+              {verifyOtpMutation?.isError &&
+                verifyOtpMutation.error instanceof AxiosError && (
+                  <p className="text-red-500 text-sm mt-2">
+                    {verifyOtpMutation.error.response?.data?.message ||
+                      verifyOtpMutation.error.message}
+                  </p>
+                )}
             </div>
           )}
         </div>

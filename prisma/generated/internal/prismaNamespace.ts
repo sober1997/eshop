@@ -391,7 +391,10 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   images: 'images',
-  users: 'users'
+  users: 'users',
+  shopReviews: 'shopReviews',
+  shops: 'shops',
+  sellers: 'sellers'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -407,7 +410,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "images" | "users"
+    modelProps: "images" | "users" | "shopReviews" | "shops" | "sellers"
     txIsolationLevel: never
   }
   model: {
@@ -559,6 +562,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    shopReviews: {
+      payload: Prisma.$shopReviewsPayload<ExtArgs>
+      fields: Prisma.shopReviewsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.shopReviewsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.shopReviewsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>
+        }
+        findFirst: {
+          args: Prisma.shopReviewsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.shopReviewsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>
+        }
+        findMany: {
+          args: Prisma.shopReviewsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>[]
+        }
+        create: {
+          args: Prisma.shopReviewsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>
+        }
+        createMany: {
+          args: Prisma.shopReviewsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.shopReviewsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>
+        }
+        update: {
+          args: Prisma.shopReviewsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>
+        }
+        deleteMany: {
+          args: Prisma.shopReviewsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.shopReviewsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.shopReviewsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopReviewsPayload>
+        }
+        aggregate: {
+          args: Prisma.ShopReviewsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateShopReviews>
+        }
+        groupBy: {
+          args: Prisma.shopReviewsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ShopReviewsGroupByOutputType>[]
+        }
+        findRaw: {
+          args: Prisma.shopReviewsFindRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        aggregateRaw: {
+          args: Prisma.shopReviewsAggregateRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        count: {
+          args: Prisma.shopReviewsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ShopReviewsCountAggregateOutputType> | number
+        }
+      }
+    }
+    shops: {
+      payload: Prisma.$shopsPayload<ExtArgs>
+      fields: Prisma.shopsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.shopsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.shopsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>
+        }
+        findFirst: {
+          args: Prisma.shopsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.shopsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>
+        }
+        findMany: {
+          args: Prisma.shopsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>[]
+        }
+        create: {
+          args: Prisma.shopsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>
+        }
+        createMany: {
+          args: Prisma.shopsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.shopsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>
+        }
+        update: {
+          args: Prisma.shopsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>
+        }
+        deleteMany: {
+          args: Prisma.shopsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.shopsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.shopsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$shopsPayload>
+        }
+        aggregate: {
+          args: Prisma.ShopsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateShops>
+        }
+        groupBy: {
+          args: Prisma.shopsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ShopsGroupByOutputType>[]
+        }
+        findRaw: {
+          args: Prisma.shopsFindRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        aggregateRaw: {
+          args: Prisma.shopsAggregateRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        count: {
+          args: Prisma.shopsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ShopsCountAggregateOutputType> | number
+        }
+      }
+    }
+    sellers: {
+      payload: Prisma.$sellersPayload<ExtArgs>
+      fields: Prisma.sellersFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.sellersFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.sellersFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>
+        }
+        findFirst: {
+          args: Prisma.sellersFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.sellersFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>
+        }
+        findMany: {
+          args: Prisma.sellersFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>[]
+        }
+        create: {
+          args: Prisma.sellersCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>
+        }
+        createMany: {
+          args: Prisma.sellersCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.sellersDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>
+        }
+        update: {
+          args: Prisma.sellersUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>
+        }
+        deleteMany: {
+          args: Prisma.sellersDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.sellersUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.sellersUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$sellersPayload>
+        }
+        aggregate: {
+          args: Prisma.SellersAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSellers>
+        }
+        groupBy: {
+          args: Prisma.sellersGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SellersGroupByOutputType>[]
+        }
+        findRaw: {
+          args: Prisma.sellersFindRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        aggregateRaw: {
+          args: Prisma.sellersAggregateRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        count: {
+          args: Prisma.sellersCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SellersCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -580,7 +805,8 @@ export const ImagesScalarFieldEnum = {
   id: 'id',
   file_id: 'file_id',
   url: 'url',
-  userId: 'userId'
+  userId: 'userId',
+  shopId: 'shopId'
 } as const
 
 export type ImagesScalarFieldEnum = (typeof ImagesScalarFieldEnum)[keyof typeof ImagesScalarFieldEnum]
@@ -597,6 +823,53 @@ export const UsersScalarFieldEnum = {
 } as const
 
 export type UsersScalarFieldEnum = (typeof UsersScalarFieldEnum)[keyof typeof UsersScalarFieldEnum]
+
+
+export const ShopReviewsScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  rating: 'rating',
+  reviews: 'reviews',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  shopId: 'shopId'
+} as const
+
+export type ShopReviewsScalarFieldEnum = (typeof ShopReviewsScalarFieldEnum)[keyof typeof ShopReviewsScalarFieldEnum]
+
+
+export const ShopsScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  bio: 'bio',
+  category: 'category',
+  coverBanner: 'coverBanner',
+  address: 'address',
+  opening_hours: 'opening_hours',
+  website: 'website',
+  socialLinks: 'socialLinks',
+  ratings: 'ratings',
+  sellerId: 'sellerId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ShopsScalarFieldEnum = (typeof ShopsScalarFieldEnum)[keyof typeof ShopsScalarFieldEnum]
+
+
+export const SellersScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  email: 'email',
+  phone_number: 'phone_number',
+  country: 'country',
+  password: 'password',
+  stripeId: 'stripeId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SellersScalarFieldEnum = (typeof SellersScalarFieldEnum)[keyof typeof SellersScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -646,6 +919,34 @@ export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel
  * Reference to a field of type 'DateTime[]'
  */
 export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Float'
+ */
+export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
+    
+
+
+/**
+ * Reference to a field of type 'Float[]'
+ */
+export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json[]'
+ */
+export type ListJsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
     
 
 
@@ -750,6 +1051,9 @@ export interface PrismaClientOptions {
 export type GlobalOmitConfig = {
   images?: Prisma.imagesOmit
   users?: Prisma.usersOmit
+  shopReviews?: Prisma.shopReviewsOmit
+  shops?: Prisma.shopsOmit
+  sellers?: Prisma.sellersOmit
 }
 
 /* Types for Logging */
