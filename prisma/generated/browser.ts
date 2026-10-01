@@ -42,3 +42,18 @@ export type shops = Prisma.shopsModel
  * 
  */
 export type sellers = Prisma.sellersModel
+/**
+ * Model site_config
+ * 
+ */
+export type site_config = Prisma.site_configModel
+/**
+ * Model discount_codes
+ * 
+ */
+export type discount_codes = Prisma.discount_codesModel
+/**
+ * Model products
+ * 
+ */
+export type products = Prisma.productsModel

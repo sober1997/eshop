@@ -3,10 +3,8 @@ import cors from "cors";
 import proxy from "express-http-proxy";
 import morgan from "morgan";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
-import swaggerUi from "swagger-ui-express";
-import axios from "axios";
 import cookieParser from "cookie-parser";
-import * as path from "path";
+import initializeSiteConfig from "./libs/initializeSiteConfig";
 
 const app = express();
 app.use(
@@ -40,10 +38,17 @@ app.get("/gateway-health", (req, res) => {
   res.send({ message: "Welcome to api-gateway!" });
 });
 
+app.use("/product", proxy("http://localhost:6003")); // forward request in http://localhost:8080 to http://localhost:6003, which is an end point in product-service
 app.use("/", proxy("http://localhost:6001")); // forward request in http://localhost:8080 to http://localhost:6001, which is an end point in auth-service
 
 const port = process.env.PORT || 8080;
-const server = app.listen(port, () => {
+const server = app.listen(port, async () => {
   console.log(`Listening at http://localhost:${port}/api`);
+  try {
+    await initializeSiteConfig();
+    console.log("Site configuration initialized successfully.");
+  } catch (error) {
+    console.error("Error starting server:", error);
+  }
 });
 server.on("error", console.error);

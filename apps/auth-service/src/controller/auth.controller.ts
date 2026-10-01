@@ -15,7 +15,6 @@ import bcrypt from "bcryptjs";
 import jwt, { JsonWebTokenError } from "jsonwebtoken";
 import { setCookie } from "../utils/cookies/setCookie";
 import Stripe from "stripe";
-import { Account } from "node_modules/stripe/cjs/resources";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-07-29.dahlia",
@@ -67,7 +66,7 @@ export const verifyUser = async (
     }
 
     await verifyOtp(email, otp);
-    const hashedPassword = await bcrypy.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await prisma.users.create({
       data: { name, email, password: hashedPassword },
@@ -104,6 +103,9 @@ export const loginUser = async (
     if (!isPasswordValid) {
       return next(new AuthError("Invalid email or password"));
     }
+
+    res.clearCookie("seller_access_token");
+    res.clearCookie("seller_refresh_token");
     // Generate access and refresh token
     const accessToken = jwt.sign(
       { id: existingUser.id, role: "user" },
@@ -133,14 +135,17 @@ export const loginUser = async (
   }
 };
 
-// refresh token user
+// refresh token
 export const refreshToken = async (
-  req: Request,
+  req: any,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const refreshToken = req.cookies.refresh_token;
+    const refreshToken =
+      req.cookies["refresh_token"] ||
+      req.cookies["seller_refresh_token"] ||
+      req.headers.authorization?.split(" ")[1];
     if (!refreshToken)
       return new ValidationError("Unauthorized! No refresh token.");
 
@@ -153,18 +158,28 @@ export const refreshToken = async (
       return new JsonWebTokenError("Forbidden! Invalid refresh token.");
     }
 
-    // let account;
-    // if(decoded.role === "user")
-    const user = await prisma.users.findUnique({ where: { id: decoded.id } });
-    if (!user) return new AuthError("Forbidden! User/Seller not found!");
+    let account;
+    if (decoded.role === "user")
+      account = await prisma.users.findUnique({ where: { id: decoded.id } });
+    else if (decoded.role == "seller") {
+      account = await prisma.sellers.findUnique({
+        where: { id: decoded.id },
+        include: { shop: true },
+      });
+    }
+    if (!account) return new AuthError("Forbidden! User/Seller not found!");
 
     const newAccessToken = jwt.sign(
       { id: decoded.id, role: decoded.role },
       process.env.ACCESS_TOKEN_SECRET as string,
       { expiresIn: "15m" },
     );
+    if (decoded.role == "user") setCookie(res, "access_token", newAccessToken);
+    else if (decoded.role == "seller")
+      setCookie(res, "seller_access_token", newAccessToken);
 
-    setCookie(res, "access_token", newAccessToken);
+    req.role = decoded.role;
+
     return res.status(201).json({ success: true });
   } catch (error) {
     return next(error);
@@ -230,7 +245,7 @@ export const resetUserPassword = async (
     }
 
     // compare new password with old password
-    const isSamePassword = await bcrypy.compare(newPassword, user.password!);
+    const isSamePassword = await bcrypt.compare(newPassword, user.password!);
     if (isSamePassword)
       return next(
         new ValidationError(
@@ -239,7 +254,7 @@ export const resetUserPassword = async (
       );
 
     // hash the new password and update in database
-    const hashedPassword = await bcrypy.hash(newPassword, 10);
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
     await prisma.users.update({
       where: { email },
       data: { password: hashedPassword },
@@ -435,6 +450,9 @@ export const loginSeller = async (
     if (!isMatch) {
       return next(new ValidationError("Invalid email or password"));
     }
+
+    res.clearCookie("access_token");
+    res.clearCookie("refresh_token");
     // Generate access and refresh token
     const accessToken = jwt.sign(
       { id: seller.id, role: "seller" },
@@ -466,12 +484,12 @@ export const loginSeller = async (
 
 // get logged in seller
 export const getSeller = async (
-  res: any,
-  req: Response,
+  req: any,
+  res: Response,
   next: NextFunction,
 ) => {
   try {
-    const seller = res.seller;
+    const seller = req.seller;
     res.status(201).json({ success: true, seller });
   } catch (error) {
     next(error);

@@ -28,7 +28,7 @@ app.get("/", (req, res) => {
 
 //  Routes
 
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.get("/docs-json", (req, res) => {
   res.json(swaggerDocument);
 });
@@ -39,7 +39,7 @@ app.use(errorMiddleware);
 
 const server = app.listen(port, () => {
   console.log(`Auth service is running at http://${host}:${port}/api`);
-  console.log(`Swagger Docs available at http://${host}:${port}/api-docs`);
+  console.log(`Swagger Docs available at http://${host}:${port}/docs`);
 });
 
 server.on("error", (err) => {

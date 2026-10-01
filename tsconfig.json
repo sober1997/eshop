@@ -3,10 +3,9 @@
   "compileOnSave": false,
   "files": [],
   "compilerOptions": {
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
+  "include": ["**/*.ts", "**/*.tsx", "**/*.d.ts"],
   "references": [
     {
       "path": "./apps/auth-service-e2e"
@@ -25,6 +24,9 @@
     },
     {
       "path": "./apps/seller-ui"
+    },
+    {
+      "path": "./apps/product-service"
     }
   ]
 }

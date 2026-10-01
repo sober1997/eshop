@@ -53,7 +53,10 @@ export const ModelName = {
   users: 'users',
   shopReviews: 'shopReviews',
   shops: 'shops',
-  sellers: 'sellers'
+  sellers: 'sellers',
+  site_config: 'site_config',
+  discount_codes: 'discount_codes',
+  products: 'products'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -67,7 +70,8 @@ export const ImagesScalarFieldEnum = {
   file_id: 'file_id',
   url: 'url',
   userId: 'userId',
-  shopId: 'shopId'
+  shopId: 'shopId',
+  productId: 'productId'
 } as const
 
 export type ImagesScalarFieldEnum = (typeof ImagesScalarFieldEnum)[keyof typeof ImagesScalarFieldEnum]
@@ -131,6 +135,64 @@ export const SellersScalarFieldEnum = {
 } as const
 
 export type SellersScalarFieldEnum = (typeof SellersScalarFieldEnum)[keyof typeof SellersScalarFieldEnum]
+
+
+export const Site_configScalarFieldEnum = {
+  id: 'id',
+  categories: 'categories',
+  subCategories: 'subCategories'
+} as const
+
+export type Site_configScalarFieldEnum = (typeof Site_configScalarFieldEnum)[keyof typeof Site_configScalarFieldEnum]
+
+
+export const Discount_codesScalarFieldEnum = {
+  id: 'id',
+  public_name: 'public_name',
+  discountType: 'discountType',
+  discountValue: 'discountValue',
+  discountCode: 'discountCode',
+  sellerId: 'sellerId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type Discount_codesScalarFieldEnum = (typeof Discount_codesScalarFieldEnum)[keyof typeof Discount_codesScalarFieldEnum]
+
+
+export const ProductsScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  slug: 'slug',
+  category: 'category',
+  subCategory: 'subCategory',
+  short_description: 'short_description',
+  detailed_description: 'detailed_description',
+  video_url: 'video_url',
+  tags: 'tags',
+  brand: 'brand',
+  colors: 'colors',
+  sizes: 'sizes',
+  starting_date: 'starting_date',
+  ending_date: 'ending_date',
+  stock: 'stock',
+  sale_price: 'sale_price',
+  regular_price: 'regular_price',
+  ratings: 'ratings',
+  warranty: 'warranty',
+  custom_sepcifications: 'custom_sepcifications',
+  custom_properties: 'custom_properties',
+  isDeleted: 'isDeleted',
+  cashOnDelivery: 'cashOnDelivery',
+  discount_codes: 'discount_codes',
+  status: 'status',
+  deletedAt: 'deletedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  shopId: 'shopId'
+} as const
+
+export type ProductsScalarFieldEnum = (typeof ProductsScalarFieldEnum)[keyof typeof ProductsScalarFieldEnum]
 
 
 export const SortOrder = {

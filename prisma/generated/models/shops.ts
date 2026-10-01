@@ -279,6 +279,7 @@ export type shopsWhereInput = {
   avator?: Prisma.XOR<Prisma.ImagesNullableScalarRelationFilter, Prisma.imagesWhereInput> | null
   reviews?: Prisma.ShopReviewsListRelationFilter
   sellers?: Prisma.XOR<Prisma.SellersScalarRelationFilter, Prisma.sellersWhereInput>
+  products?: Prisma.ProductsListRelationFilter
 }
 
 export type shopsOrderByWithRelationInput = {
@@ -298,6 +299,7 @@ export type shopsOrderByWithRelationInput = {
   avator?: Prisma.imagesOrderByWithRelationInput
   reviews?: Prisma.shopReviewsOrderByRelationAggregateInput
   sellers?: Prisma.sellersOrderByWithRelationInput
+  products?: Prisma.productsOrderByRelationAggregateInput
 }
 
 export type shopsWhereUniqueInput = Prisma.AtLeast<{
@@ -320,6 +322,7 @@ export type shopsWhereUniqueInput = Prisma.AtLeast<{
   avator?: Prisma.XOR<Prisma.ImagesNullableScalarRelationFilter, Prisma.imagesWhereInput> | null
   reviews?: Prisma.ShopReviewsListRelationFilter
   sellers?: Prisma.XOR<Prisma.SellersScalarRelationFilter, Prisma.sellersWhereInput>
+  products?: Prisma.ProductsListRelationFilter
 }, "id" | "sellerId">
 
 export type shopsOrderByWithAggregationInput = {
@@ -378,6 +381,7 @@ export type shopsCreateInput = {
   avator?: Prisma.imagesCreateNestedOneWithoutShopsInput
   reviews?: Prisma.shopReviewsCreateNestedManyWithoutShopsInput
   sellers: Prisma.sellersCreateNestedOneWithoutShopInput
+  products?: Prisma.productsCreateNestedManyWithoutShopInput
 }
 
 export type shopsUncheckedCreateInput = {
@@ -396,6 +400,7 @@ export type shopsUncheckedCreateInput = {
   updatedAt?: Date | string
   avator?: Prisma.imagesUncheckedCreateNestedOneWithoutShopsInput
   reviews?: Prisma.shopReviewsUncheckedCreateNestedManyWithoutShopsInput
+  products?: Prisma.productsUncheckedCreateNestedManyWithoutShopInput
 }
 
 export type shopsUpdateInput = {
@@ -413,6 +418,7 @@ export type shopsUpdateInput = {
   avator?: Prisma.imagesUpdateOneWithoutShopsNestedInput
   reviews?: Prisma.shopReviewsUpdateManyWithoutShopsNestedInput
   sellers?: Prisma.sellersUpdateOneRequiredWithoutShopNestedInput
+  products?: Prisma.productsUpdateManyWithoutShopNestedInput
 }
 
 export type shopsUncheckedUpdateInput = {
@@ -430,6 +436,7 @@ export type shopsUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   avator?: Prisma.imagesUncheckedUpdateOneWithoutShopsNestedInput
   reviews?: Prisma.shopReviewsUncheckedUpdateManyWithoutShopsNestedInput
+  products?: Prisma.productsUncheckedUpdateManyWithoutShopNestedInput
 }
 
 export type shopsCreateManyInput = {
@@ -551,6 +558,11 @@ export type shopsSumOrderByAggregateInput = {
   ratings?: Prisma.SortOrder
 }
 
+export type ShopsScalarRelationFilter = {
+  is?: Prisma.shopsWhereInput
+  isNot?: Prisma.shopsWhereInput
+}
+
 export type shopsCreateNestedOneWithoutAvatorInput = {
   create?: Prisma.XOR<Prisma.shopsCreateWithoutAvatorInput, Prisma.shopsUncheckedCreateWithoutAvatorInput>
   connectOrCreate?: Prisma.shopsCreateOrConnectWithoutAvatorInput
@@ -624,6 +636,20 @@ export type shopsUncheckedUpdateOneWithoutSellersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.shopsUpdateToOneWithWhereWithoutSellersInput, Prisma.shopsUpdateWithoutSellersInput>, Prisma.shopsUncheckedUpdateWithoutSellersInput>
 }
 
+export type shopsCreateNestedOneWithoutProductsInput = {
+  create?: Prisma.XOR<Prisma.shopsCreateWithoutProductsInput, Prisma.shopsUncheckedCreateWithoutProductsInput>
+  connectOrCreate?: Prisma.shopsCreateOrConnectWithoutProductsInput
+  connect?: Prisma.shopsWhereUniqueInput
+}
+
+export type shopsUpdateOneRequiredWithoutProductsNestedInput = {
+  create?: Prisma.XOR<Prisma.shopsCreateWithoutProductsInput, Prisma.shopsUncheckedCreateWithoutProductsInput>
+  connectOrCreate?: Prisma.shopsCreateOrConnectWithoutProductsInput
+  upsert?: Prisma.shopsUpsertWithoutProductsInput
+  connect?: Prisma.shopsWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.shopsUpdateToOneWithWhereWithoutProductsInput, Prisma.shopsUpdateWithoutProductsInput>, Prisma.shopsUncheckedUpdateWithoutProductsInput>
+}
+
 export type shopsCreateWithoutAvatorInput = {
   id?: string
   name: string
@@ -639,6 +665,7 @@ export type shopsCreateWithoutAvatorInput = {
   updatedAt?: Date | string
   reviews?: Prisma.shopReviewsCreateNestedManyWithoutShopsInput
   sellers: Prisma.sellersCreateNestedOneWithoutShopInput
+  products?: Prisma.productsCreateNestedManyWithoutShopInput
 }
 
 export type shopsUncheckedCreateWithoutAvatorInput = {
@@ -656,6 +683,7 @@ export type shopsUncheckedCreateWithoutAvatorInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   reviews?: Prisma.shopReviewsUncheckedCreateNestedManyWithoutShopsInput
+  products?: Prisma.productsUncheckedCreateNestedManyWithoutShopInput
 }
 
 export type shopsCreateOrConnectWithoutAvatorInput = {
@@ -688,6 +716,7 @@ export type shopsUpdateWithoutAvatorInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviews?: Prisma.shopReviewsUpdateManyWithoutShopsNestedInput
   sellers?: Prisma.sellersUpdateOneRequiredWithoutShopNestedInput
+  products?: Prisma.productsUpdateManyWithoutShopNestedInput
 }
 
 export type shopsUncheckedUpdateWithoutAvatorInput = {
@@ -704,6 +733,7 @@ export type shopsUncheckedUpdateWithoutAvatorInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviews?: Prisma.shopReviewsUncheckedUpdateManyWithoutShopsNestedInput
+  products?: Prisma.productsUncheckedUpdateManyWithoutShopNestedInput
 }
 
 export type shopsCreateWithoutReviewsInput = {
@@ -721,6 +751,7 @@ export type shopsCreateWithoutReviewsInput = {
   updatedAt?: Date | string
   avator?: Prisma.imagesCreateNestedOneWithoutShopsInput
   sellers: Prisma.sellersCreateNestedOneWithoutShopInput
+  products?: Prisma.productsCreateNestedManyWithoutShopInput
 }
 
 export type shopsUncheckedCreateWithoutReviewsInput = {
@@ -738,6 +769,7 @@ export type shopsUncheckedCreateWithoutReviewsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   avator?: Prisma.imagesUncheckedCreateNestedOneWithoutShopsInput
+  products?: Prisma.productsUncheckedCreateNestedManyWithoutShopInput
 }
 
 export type shopsCreateOrConnectWithoutReviewsInput = {
@@ -770,6 +802,7 @@ export type shopsUpdateWithoutReviewsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   avator?: Prisma.imagesUpdateOneWithoutShopsNestedInput
   sellers?: Prisma.sellersUpdateOneRequiredWithoutShopNestedInput
+  products?: Prisma.productsUpdateManyWithoutShopNestedInput
 }
 
 export type shopsUncheckedUpdateWithoutReviewsInput = {
@@ -786,6 +819,7 @@ export type shopsUncheckedUpdateWithoutReviewsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   avator?: Prisma.imagesUncheckedUpdateOneWithoutShopsNestedInput
+  products?: Prisma.productsUncheckedUpdateManyWithoutShopNestedInput
 }
 
 export type shopsCreateWithoutSellersInput = {
@@ -803,6 +837,7 @@ export type shopsCreateWithoutSellersInput = {
   updatedAt?: Date | string
   avator?: Prisma.imagesCreateNestedOneWithoutShopsInput
   reviews?: Prisma.shopReviewsCreateNestedManyWithoutShopsInput
+  products?: Prisma.productsCreateNestedManyWithoutShopInput
 }
 
 export type shopsUncheckedCreateWithoutSellersInput = {
@@ -820,6 +855,7 @@ export type shopsUncheckedCreateWithoutSellersInput = {
   updatedAt?: Date | string
   avator?: Prisma.imagesUncheckedCreateNestedOneWithoutShopsInput
   reviews?: Prisma.shopReviewsUncheckedCreateNestedManyWithoutShopsInput
+  products?: Prisma.productsUncheckedCreateNestedManyWithoutShopInput
 }
 
 export type shopsCreateOrConnectWithoutSellersInput = {
@@ -852,6 +888,7 @@ export type shopsUpdateWithoutSellersInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   avator?: Prisma.imagesUpdateOneWithoutShopsNestedInput
   reviews?: Prisma.shopReviewsUpdateManyWithoutShopsNestedInput
+  products?: Prisma.productsUpdateManyWithoutShopNestedInput
 }
 
 export type shopsUncheckedUpdateWithoutSellersInput = {
@@ -868,6 +905,93 @@ export type shopsUncheckedUpdateWithoutSellersInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   avator?: Prisma.imagesUncheckedUpdateOneWithoutShopsNestedInput
   reviews?: Prisma.shopReviewsUncheckedUpdateManyWithoutShopsNestedInput
+  products?: Prisma.productsUncheckedUpdateManyWithoutShopNestedInput
+}
+
+export type shopsCreateWithoutProductsInput = {
+  id?: string
+  name: string
+  bio?: string | null
+  category: string
+  coverBanner?: string | null
+  address: string
+  opening_hours?: string | null
+  website?: string | null
+  socialLinks?: Prisma.shopsCreatesocialLinksInput | runtime.InputJsonValue[]
+  ratings?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  avator?: Prisma.imagesCreateNestedOneWithoutShopsInput
+  reviews?: Prisma.shopReviewsCreateNestedManyWithoutShopsInput
+  sellers: Prisma.sellersCreateNestedOneWithoutShopInput
+}
+
+export type shopsUncheckedCreateWithoutProductsInput = {
+  id?: string
+  name: string
+  bio?: string | null
+  category: string
+  coverBanner?: string | null
+  address: string
+  opening_hours?: string | null
+  website?: string | null
+  socialLinks?: Prisma.shopsCreatesocialLinksInput | runtime.InputJsonValue[]
+  ratings?: number
+  sellerId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  avator?: Prisma.imagesUncheckedCreateNestedOneWithoutShopsInput
+  reviews?: Prisma.shopReviewsUncheckedCreateNestedManyWithoutShopsInput
+}
+
+export type shopsCreateOrConnectWithoutProductsInput = {
+  where: Prisma.shopsWhereUniqueInput
+  create: Prisma.XOR<Prisma.shopsCreateWithoutProductsInput, Prisma.shopsUncheckedCreateWithoutProductsInput>
+}
+
+export type shopsUpsertWithoutProductsInput = {
+  update: Prisma.XOR<Prisma.shopsUpdateWithoutProductsInput, Prisma.shopsUncheckedUpdateWithoutProductsInput>
+  create: Prisma.XOR<Prisma.shopsCreateWithoutProductsInput, Prisma.shopsUncheckedCreateWithoutProductsInput>
+  where?: Prisma.shopsWhereInput
+}
+
+export type shopsUpdateToOneWithWhereWithoutProductsInput = {
+  where?: Prisma.shopsWhereInput
+  data: Prisma.XOR<Prisma.shopsUpdateWithoutProductsInput, Prisma.shopsUncheckedUpdateWithoutProductsInput>
+}
+
+export type shopsUpdateWithoutProductsInput = {
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  category?: Prisma.StringFieldUpdateOperationsInput | string
+  coverBanner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.StringFieldUpdateOperationsInput | string
+  opening_hours?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  website?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  socialLinks?: Prisma.shopsUpdatesocialLinksInput | runtime.InputJsonValue[]
+  ratings?: Prisma.FloatFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  avator?: Prisma.imagesUpdateOneWithoutShopsNestedInput
+  reviews?: Prisma.shopReviewsUpdateManyWithoutShopsNestedInput
+  sellers?: Prisma.sellersUpdateOneRequiredWithoutShopNestedInput
+}
+
+export type shopsUncheckedUpdateWithoutProductsInput = {
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  category?: Prisma.StringFieldUpdateOperationsInput | string
+  coverBanner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.StringFieldUpdateOperationsInput | string
+  opening_hours?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  website?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  socialLinks?: Prisma.shopsUpdatesocialLinksInput | runtime.InputJsonValue[]
+  ratings?: Prisma.FloatFieldUpdateOperationsInput | number
+  sellerId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  avator?: Prisma.imagesUncheckedUpdateOneWithoutShopsNestedInput
+  reviews?: Prisma.shopReviewsUncheckedUpdateManyWithoutShopsNestedInput
 }
 
 
@@ -877,10 +1001,12 @@ export type shopsUncheckedUpdateWithoutSellersInput = {
 
 export type ShopsCountOutputType = {
   reviews: number
+  products: number
 }
 
 export type ShopsCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   reviews?: boolean | ShopsCountOutputTypeCountReviewsArgs
+  products?: boolean | ShopsCountOutputTypeCountProductsArgs
 }
 
 /**
@@ -898,6 +1024,13 @@ export type ShopsCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extens
  */
 export type ShopsCountOutputTypeCountReviewsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.shopReviewsWhereInput
+}
+
+/**
+ * ShopsCountOutputType without action
+ */
+export type ShopsCountOutputTypeCountProductsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.productsWhereInput
 }
 
 
@@ -918,6 +1051,7 @@ export type shopsSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   avator?: boolean | Prisma.shops$avatorArgs<ExtArgs>
   reviews?: boolean | Prisma.shops$reviewsArgs<ExtArgs>
   sellers?: boolean | Prisma.sellersDefaultArgs<ExtArgs>
+  products?: boolean | Prisma.shops$productsArgs<ExtArgs>
   _count?: boolean | Prisma.ShopsCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["shops"]>
 
@@ -944,6 +1078,7 @@ export type shopsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   avator?: boolean | Prisma.shops$avatorArgs<ExtArgs>
   reviews?: boolean | Prisma.shops$reviewsArgs<ExtArgs>
   sellers?: boolean | Prisma.sellersDefaultArgs<ExtArgs>
+  products?: boolean | Prisma.shops$productsArgs<ExtArgs>
   _count?: boolean | Prisma.ShopsCountOutputTypeDefaultArgs<ExtArgs>
 }
 
@@ -953,6 +1088,7 @@ export type $shopsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     avator: Prisma.$imagesPayload<ExtArgs> | null
     reviews: Prisma.$shopReviewsPayload<ExtArgs>[]
     sellers: Prisma.$sellersPayload<ExtArgs>
+    products: Prisma.$productsPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1334,6 +1470,7 @@ export interface Prisma__shopsClient<T, Null = never, ExtArgs extends runtime.Ty
   avator<T extends Prisma.shops$avatorArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.shops$avatorArgs<ExtArgs>>): Prisma.Prisma__imagesClient<runtime.Types.Result.GetResult<Prisma.$imagesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   reviews<T extends Prisma.shops$reviewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.shops$reviewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$shopReviewsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   sellers<T extends Prisma.sellersDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.sellersDefaultArgs<ExtArgs>>): Prisma.Prisma__sellersClient<runtime.Types.Result.GetResult<Prisma.$sellersPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  products<T extends Prisma.shops$productsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.shops$productsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$productsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1786,6 +1923,30 @@ export type shops$reviewsArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   distinct?: Prisma.ShopReviewsScalarFieldEnum | Prisma.ShopReviewsScalarFieldEnum[]
+}
+
+/**
+ * shops.products
+ */
+export type shops$productsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the products
+   */
+  select?: Prisma.productsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the products
+   */
+  omit?: Prisma.productsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.productsInclude<ExtArgs> | null
+  where?: Prisma.productsWhereInput
+  orderBy?: Prisma.productsOrderByWithRelationInput | Prisma.productsOrderByWithRelationInput[]
+  cursor?: Prisma.productsWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ProductsScalarFieldEnum | Prisma.ProductsScalarFieldEnum[]
 }
 
 /**

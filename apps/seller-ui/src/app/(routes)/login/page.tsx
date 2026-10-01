@@ -27,7 +27,7 @@ const Login = () => {
   const loginMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/login-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/login-seller`,
         data,
         { withCredentials: true },
       );
@@ -78,6 +78,7 @@ const Login = () => {
             <label className="block text-gray-700 mb-1">Email</label>
             <input
               type="email"
+              autoComplete="email"
               placeholder="soberyxliu@gmail.com"
               className="w-full p-2 border border-gray-300 focus:ring-2 focus:ring-blue-200 focus:outline-none !rounded mb-1"
               {...register("email", {

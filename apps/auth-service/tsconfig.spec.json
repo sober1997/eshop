@@ -2,11 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./out-tsc/jest",
-    "types": [
-      "jest",
-      "node"
-    ],
-    "ignoreDeprecations": "5.0",
+    "types": ["jest", "node"],
+    "ignoreDeprecations": "5.0"
   },
   "include": [
     "jest.config.ts",

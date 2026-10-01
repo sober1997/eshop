@@ -7,7 +7,12 @@
     "rootDir": "../../", // all files in includes must be covered by rootDir
     "tsBuildInfoFile": "out-tsc/auth-service/tsconfig.app.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "../../packages/**/*.ts", "../../prisma/generated/**/*.ts", "src/**/*.json"],
+  "include": [
+    "src/**/*.ts",
+    "../../packages/**/*.ts",
+    "../../prisma/generated/**/*.ts",
+    "src/**/*.json"
+  ],
   "exclude": [
     "out-tsc",
     "dist",

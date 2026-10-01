@@ -394,7 +394,10 @@ export const ModelName = {
   users: 'users',
   shopReviews: 'shopReviews',
   shops: 'shops',
-  sellers: 'sellers'
+  sellers: 'sellers',
+  site_config: 'site_config',
+  discount_codes: 'discount_codes',
+  products: 'products'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -410,7 +413,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "images" | "users" | "shopReviews" | "shops" | "sellers"
+    modelProps: "images" | "users" | "shopReviews" | "shops" | "sellers" | "site_config" | "discount_codes" | "products"
     txIsolationLevel: never
   }
   model: {
@@ -784,6 +787,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    site_config: {
+      payload: Prisma.$site_configPayload<ExtArgs>
+      fields: Prisma.site_configFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.site_configFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.site_configFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>
+        }
+        findFirst: {
+          args: Prisma.site_configFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.site_configFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>
+        }
+        findMany: {
+          args: Prisma.site_configFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>[]
+        }
+        create: {
+          args: Prisma.site_configCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>
+        }
+        createMany: {
+          args: Prisma.site_configCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.site_configDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>
+        }
+        update: {
+          args: Prisma.site_configUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>
+        }
+        deleteMany: {
+          args: Prisma.site_configDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.site_configUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.site_configUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$site_configPayload>
+        }
+        aggregate: {
+          args: Prisma.Site_configAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSite_config>
+        }
+        groupBy: {
+          args: Prisma.site_configGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Site_configGroupByOutputType>[]
+        }
+        findRaw: {
+          args: Prisma.site_configFindRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        aggregateRaw: {
+          args: Prisma.site_configAggregateRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        count: {
+          args: Prisma.site_configCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Site_configCountAggregateOutputType> | number
+        }
+      }
+    }
+    discount_codes: {
+      payload: Prisma.$discount_codesPayload<ExtArgs>
+      fields: Prisma.discount_codesFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.discount_codesFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.discount_codesFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>
+        }
+        findFirst: {
+          args: Prisma.discount_codesFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.discount_codesFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>
+        }
+        findMany: {
+          args: Prisma.discount_codesFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>[]
+        }
+        create: {
+          args: Prisma.discount_codesCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>
+        }
+        createMany: {
+          args: Prisma.discount_codesCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.discount_codesDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>
+        }
+        update: {
+          args: Prisma.discount_codesUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>
+        }
+        deleteMany: {
+          args: Prisma.discount_codesDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.discount_codesUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.discount_codesUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$discount_codesPayload>
+        }
+        aggregate: {
+          args: Prisma.Discount_codesAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDiscount_codes>
+        }
+        groupBy: {
+          args: Prisma.discount_codesGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Discount_codesGroupByOutputType>[]
+        }
+        findRaw: {
+          args: Prisma.discount_codesFindRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        aggregateRaw: {
+          args: Prisma.discount_codesAggregateRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        count: {
+          args: Prisma.discount_codesCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Discount_codesCountAggregateOutputType> | number
+        }
+      }
+    }
+    products: {
+      payload: Prisma.$productsPayload<ExtArgs>
+      fields: Prisma.productsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.productsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.productsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>
+        }
+        findFirst: {
+          args: Prisma.productsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.productsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>
+        }
+        findMany: {
+          args: Prisma.productsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>[]
+        }
+        create: {
+          args: Prisma.productsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>
+        }
+        createMany: {
+          args: Prisma.productsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.productsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>
+        }
+        update: {
+          args: Prisma.productsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>
+        }
+        deleteMany: {
+          args: Prisma.productsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.productsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.productsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$productsPayload>
+        }
+        aggregate: {
+          args: Prisma.ProductsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateProducts>
+        }
+        groupBy: {
+          args: Prisma.productsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProductsGroupByOutputType>[]
+        }
+        findRaw: {
+          args: Prisma.productsFindRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        aggregateRaw: {
+          args: Prisma.productsAggregateRawArgs<ExtArgs>
+          result: Prisma.JsonObject
+        }
+        count: {
+          args: Prisma.productsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProductsCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -806,7 +1031,8 @@ export const ImagesScalarFieldEnum = {
   file_id: 'file_id',
   url: 'url',
   userId: 'userId',
-  shopId: 'shopId'
+  shopId: 'shopId',
+  productId: 'productId'
 } as const
 
 export type ImagesScalarFieldEnum = (typeof ImagesScalarFieldEnum)[keyof typeof ImagesScalarFieldEnum]
@@ -870,6 +1096,64 @@ export const SellersScalarFieldEnum = {
 } as const
 
 export type SellersScalarFieldEnum = (typeof SellersScalarFieldEnum)[keyof typeof SellersScalarFieldEnum]
+
+
+export const Site_configScalarFieldEnum = {
+  id: 'id',
+  categories: 'categories',
+  subCategories: 'subCategories'
+} as const
+
+export type Site_configScalarFieldEnum = (typeof Site_configScalarFieldEnum)[keyof typeof Site_configScalarFieldEnum]
+
+
+export const Discount_codesScalarFieldEnum = {
+  id: 'id',
+  public_name: 'public_name',
+  discountType: 'discountType',
+  discountValue: 'discountValue',
+  discountCode: 'discountCode',
+  sellerId: 'sellerId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type Discount_codesScalarFieldEnum = (typeof Discount_codesScalarFieldEnum)[keyof typeof Discount_codesScalarFieldEnum]
+
+
+export const ProductsScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  slug: 'slug',
+  category: 'category',
+  subCategory: 'subCategory',
+  short_description: 'short_description',
+  detailed_description: 'detailed_description',
+  video_url: 'video_url',
+  tags: 'tags',
+  brand: 'brand',
+  colors: 'colors',
+  sizes: 'sizes',
+  starting_date: 'starting_date',
+  ending_date: 'ending_date',
+  stock: 'stock',
+  sale_price: 'sale_price',
+  regular_price: 'regular_price',
+  ratings: 'ratings',
+  warranty: 'warranty',
+  custom_sepcifications: 'custom_sepcifications',
+  custom_properties: 'custom_properties',
+  isDeleted: 'isDeleted',
+  cashOnDelivery: 'cashOnDelivery',
+  discount_codes: 'discount_codes',
+  status: 'status',
+  deletedAt: 'deletedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  shopId: 'shopId'
+} as const
+
+export type ProductsScalarFieldEnum = (typeof ProductsScalarFieldEnum)[keyof typeof ProductsScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -963,6 +1247,27 @@ export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'In
 export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
     
 
+
+/**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
+ * Reference to a field of type 'productStatus'
+ */
+export type EnumproductStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'productStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'productStatus[]'
+ */
+export type ListEnumproductStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'productStatus[]'>
+    
+
 /**
  * Batch Payload for updateMany & deleteMany & createMany
  */
@@ -1054,6 +1359,9 @@ export type GlobalOmitConfig = {
   shopReviews?: Prisma.shopReviewsOmit
   shops?: Prisma.shopsOmit
   sellers?: Prisma.sellersOmit
+  site_config?: Prisma.site_configOmit
+  discount_codes?: Prisma.discount_codesOmit
+  products?: Prisma.productsOmit
 }
 
 /* Types for Logging */

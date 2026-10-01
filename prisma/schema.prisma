@@ -15,8 +15,10 @@ model images {
   url String
   userId String? @db.ObjectId @unique
   shopId String? @db.ObjectId @unique
+  productId String? @db.ObjectId @unique
   users users? @relation(fields: [userId], references: [id])
   shops shops? @relation(fields: [shopId], references: [id])
+  products products? @relation(fields: [productId], references: [id])
 }
 
 model users {
@@ -60,6 +62,7 @@ model shops {
   sellers sellers @relation(fields: [sellerId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  products products[]
 }
 
 model sellers {
@@ -75,4 +78,60 @@ model sellers {
   updatedAt DateTime @updatedAt
 }
 
-// model 
+model site_config {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  categories String[]
+  subCategories Json
+} 
+
+model discount_codes {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  public_name String
+  discountType String
+  discountValue Float
+  discountCode String @unique
+  sellerId String @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum productStatus {
+  Active
+  Pending
+  Draft
+}
+
+model products {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  title String
+  slug String @unique
+  category String 
+  subCategory String
+  short_description String
+  detailed_description String
+  images images[]
+  video_url String?
+  tags String[]
+  brand String?
+  colors String[]
+  sizes String[]
+  starting_date DateTime?
+  ending_date DateTime?
+  stock Int
+  sale_price Float
+  regular_price Float
+  ratings Float @default(5)
+  warranty String?
+  custom_sepcifications Json?
+  custom_properties  Json
+  isDeleted Boolean? @default(false)
+  cashOnDelivery String?
+  discount_codes String[] @db.ObjectId
+  status productStatus @default(Active)
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  shopId String @db.ObjectId
+  Shop shops @relation(fields: [shopId], references: [id])
+
+}
