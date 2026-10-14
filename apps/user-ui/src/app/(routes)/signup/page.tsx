@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import React, { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import axios, { AxiosError } from "axios";
-import { verify } from "node:crypto";
 
 type FormData = {
   name: string;
@@ -17,7 +16,6 @@ type FormData = {
 
 const Signup = () => {
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
   const [canResend, setCanResend] = useState(true);
   const [showOtp, setShowOtp] = useState(false);
   const [timer, setTimer] = useState(60);

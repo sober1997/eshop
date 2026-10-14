@@ -13,9 +13,9 @@ model images {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   file_id String
   url String
-  userId String? @db.ObjectId @unique
-  shopId String? @db.ObjectId @unique
-  productId String? @db.ObjectId @unique
+  userId String? @db.ObjectId
+  shopId String? @db.ObjectId
+  productId String? @db.ObjectId
   users users? @relation(fields: [userId], references: [id])
   shops shops? @relation(fields: [shopId], references: [id])
   products products? @relation(fields: [productId], references: [id])
@@ -27,7 +27,7 @@ model users {
   email String @unique
   password String?
   following String[]
-  avator images?
+  avator images[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   shopReviews shopReviews[]
@@ -50,7 +50,7 @@ model shops {
   name String
   bio String?
   category String
-  avator images?
+  avator images[]
   coverBanner String?
   address String
   opening_hours String?
@@ -121,6 +121,7 @@ model products {
   sale_price Float
   regular_price Float
   ratings Float @default(5)
+  totalSales Int @default(0)
   warranty String?
   custom_sepcifications Json?
   custom_properties  Json

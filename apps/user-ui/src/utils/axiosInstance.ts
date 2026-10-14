@@ -13,11 +13,23 @@ type RefreshSubscriber = {
 };
 
 let refreshSubscribers: RefreshSubscriber[] = [];
+const PUBLIC_AUTH_PATHS = [
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+];
+
+const isPublicAuthPage = () => {
+  const pathname = window.location.pathname;
+  return PUBLIC_AUTH_PATHS.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+};
 
 // Handle logout and prevent infinite loops
-
 const handleLogout = () => {
-  if (window.location.pathname !== "/login") {
+  if (!isPublicAuthPage() && window.location.pathname !== "/login") {
     window.location.href = "/login";
   }
 };
@@ -76,7 +88,7 @@ axiosInstance.interceptors.response.use(
       isRefreshing = true;
       try {
         await axios.post(
-          `${process.env.NEXT_PUBLIC_SERVER_URI}/api/refresh-token-user`,
+          `${process.env.NEXT_PUBLIC_SERVER_URI}/api/refresh-token`,
           {},
           { withCredentials: true },
         );

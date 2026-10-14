@@ -51,7 +51,7 @@ export const trackOtpRequests = async (email: string) => {
     await redis.set(`otp_spam_lock:${email}`, "locked", "EX", 3600); // lock for 1 hour
 
     throw new ValidationError(
-      "Too many OTP requests! Please wait 1hour before requesting again.",
+      "Too many OTP requests! Please wait 1 hour before requesting again.",
     );
   }
 

@@ -6,6 +6,7 @@ import {
   ValidationError,
 } from "@packages/error-handler";
 import imagekit from "@packages/libs/imagekit";
+import { Prisma } from "prisma/generated/client";
 // get product categories
 
 export const getCategories = async (
@@ -275,6 +276,7 @@ export const createProduct = async (
         regular_price: parseFloat(regular_price),
         custom_properties: customProperties || {},
         custom_sepcifications: custom_specifications || {},
+        status: "Active",
         images: {
           create: images
             .filter((image: any) => image && image.fileId && image.file_url)
@@ -392,5 +394,75 @@ export const restoreProduct = async (
     return res.status(200).json({ message: "Product successfully restored!" });
   } catch (error) {
     return res.status(500).json({ message: "Error restoring product", error });
+  }
+};
+
+// get seller stripe information
+// export const getStripeAccount = async (
+//   req: any,
+//   res: Response,
+//   next: NextFunction,
+// ) => {
+//   try {
+//     const stripeAccount = await prisma.stripe_accounts.findUnique({
+//       where: {
+//         sellerId: req.seller.id,
+//       },
+//     });
+//   } catch (error) {
+//     return next(error);
+//   }
+// };
+
+// get All products
+export const getAllProducts = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 20;
+    const skip = (page - 1) * limit;
+    const type = req.query.type as string | undefined;
+    const baseFilter = {
+      isDeleted: false,
+    };
+
+    const orderBy: Prisma.productsOrderByWithRelationInput =
+      type === "latest"
+        ? { createdAt: "desc" as Prisma.SortOrder }
+        : { totalSales: "desc" as Prisma.SortOrder };
+    const [products, total, top10Products] = await Promise.all([
+      prisma.products.findMany({
+        skip,
+        take: limit,
+        include: {
+          images: true,
+          Shop: true,
+        },
+        where: baseFilter,
+        orderBy: {
+          totalSales: "desc",
+        },
+      }),
+
+      prisma.products.count({ where: baseFilter }),
+      prisma.products.findMany({
+        take: 10,
+        where: baseFilter,
+        orderBy,
+      }),
+    ]);
+    return res.status(200).json({
+      products,
+      top10By: type === "latest" ? "latest" : "topSales",
+      top10Products,
+      total,
+      currentPage: page,
+      totalPages: Math.ceil(total / limit),
+    });
+  } catch (error) {
+    return next(error);
   }
 };

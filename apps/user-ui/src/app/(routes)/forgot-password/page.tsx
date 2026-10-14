@@ -172,9 +172,9 @@ const ForgotPassword = () => {
         {" "}
         Forgot Password
       </h1>
-      <p className="text-center text-lg font-medium py-3 text-[#00000099]">
+      {/* <p className="text-center text-lg font-medium py-3 text-[#00000099]">
         Home, Forgot-password
-      </p>
+      </p> */}
       <div className="w-full flex justify-center">
         <div className="md:w-[480px] p-8 bg-white shadow rounded-lg">
           {step == "email" && (

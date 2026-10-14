@@ -1,142 +1,186 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { AlignLeft, ChevronDown } from "lucide-react";
 import { navItems } from "apps/user-ui/src/configs/constants";
 import Link from "next/link";
-import HeartIcon from "../../../assets/svgs/heart-icon";
-import ProfileIcon from "../../../assets/svgs/profile-icon";
-import CartIcon from "../../../assets/svgs/cart-icon";
 import useUser from "apps/user-ui/src/hooks/useUser";
+import ProfileIcon from "../../../assets/svgs/profile-icon";
+import HeartIcon from "../../../assets/svgs/heart-icon";
+import CartIcon from "../../../assets/svgs/cart-icon";
 
-function HeaderBottom() {
+function HeaderBottom({ isCompact }: { isCompact: boolean }) {
   const [show, setShow] = useState(false);
-  const [isSticky, setIsSticky] = useState(false);
   const { user, isLoading } = useUser();
 
-  // Track scroll position
-  useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 100) setIsSticky(true);
-      else setIsSticky(false);
-    };
+  if (isCompact) {
+    return (
+      <div className="sticky top-0 z-[90] w-full border-t border-slate-200 bg-[#f8fafc] shadow-[0_15px_35px_rgba(15,23,42,0.08)]">
+        <div className="relative mx-auto flex h-[62px] w-[92%] max-w-[1280px] items-center justify-between gap-3 md:w-[80%]">
+          <div className="relative shrink-0">
+            <div
+              className="flex h-[52px] w-[220px] cursor-pointer items-center justify-between rounded-[16px] bg-[#3489ff] px-4 text-white shadow-[0_16px_30px_rgba(52,137,255,0.25)] transition hover:bg-blue-600 md:w-[240px]"
+              onClick={() => setShow(!show)}
+            >
+              <div className="flex items-center gap-2.5">
+                <AlignLeft size={18} />
+                <span className="text-sm font-semibold md:text-base">
+                  All Departments
+                </span>
+              </div>
+              <ChevronDown
+                size={17}
+                className={`${show ? "rotate-180" : ""} transition-transform`}
+              />
+            </div>
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-  return (
-    <div
-      className={`w-full transition-all duration-300 ${isSticky ? "fixed top-0 left-0 z-[100] bg-white shadow-lg" : "relative"}`}
-    >
-      <div
-        className={`w-[80%] relative m-auto flex items-center justify-between ${isSticky ? "pt-3" : "py-0"}`}
-      >
-        {/* All Dropdowns */}
-        <div
-          className={`w-[260px] ${isSticky && "-mb-2"} cursor-pointer flex items-center justify-between px-5 h-[50px] bg-[#3489ff]`}
-          onClick={() => setShow(!show)}
-        >
-          <div className="flex items-center gap-2">
-            <AlignLeft color="white" />
-            <span className="text-white font-mdedium">All Departments</span>
-          </div>
-          <ChevronDown color="white" />
-        </div>
-        {/* Dropdown menu */}
-        {show && (
-          <div
-            className={`absolute left-0 ${isSticky ? "top-[70px]" : "top-[50px]"} w-[260px] h-[400px] bg-[#f5f5f5]`}
-          ></div>
-        )}
-        {/* Navigation Links */}
-        <div className="flex items-center">
-          {navItems.map((i: NavItemsTypes, index: number) => (
-            <Link
-              className="px-5 font-medium text-lg"
-              href={i.href}
-              key={index}
-            >
-              {i.title}
-            </Link>
-          ))}
-        </div>
-        {/* <div className="flex items-center gap-5 pb-2">
-          <div
-            className={`flex items-center gap-4 transition-opacity duration-300 ${
-              isSticky ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            <Link
-              href={"/login"}
-              className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
-            >
-              <ProfileIcon />
-            </Link>
-            <Link href={"/login"}>
-              <span className="block font-medium">Hello,</span>
-              <span className="font-semibold">Sign In</span>
-            </Link>
-            <Link href={"/wishlist"} className="relative">
-              <HeartIcon />
-              <div className="w-5 h-5 border-2 border-white bg-red-500 rounded-full flex items-center justify-center absolute top-[-10px] right-[-10px]">
-                <span className="text-white font-medium text-sm">0</span>
+            {show && (
+              <div className="absolute left-0 top-[58px] z-50 h-[320px] w-[220px] rounded-b-2xl border border-slate-200 bg-white shadow-[0_25px_60px_rgba(15,23,42,0.12)] md:w-[240px]">
+                <div className="flex h-full flex-col divide-y divide-slate-100">
+                  {[
+                    "Electronics",
+                    "Fashion",
+                    "Home & Living",
+                    "Beauty",
+                    "Kids",
+                    "Sports",
+                  ].map((item) => (
+                    <Link
+                      key={item}
+                      href="#"
+                      className="flex items-center px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      {item}
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </Link>
-            <Link href={"/cart"} className="relative">
-              <CartIcon />
-              <div className="w-5 h-5 border-2 border-white bg-red-500 rounded-full flex items-center justify-center absolute top-[-10px] right-[-10px]">
-                <span className="text-white font-medium text-sm">0</span>
-              </div>
-            </Link>
+            )}
           </div>
-        </div> */}
-        <div>
-          {isSticky && (
-            <div className="flex items-center gap-8">
+
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            <nav className="flex min-w-max items-center justify-center gap-3 whitespace-nowrap md:gap-6">
+              {navItems.map((item: NavItemsTypes, index: number) => (
+                <Link
+                  key={index}
+                  href={item.href}
+                  className="text-sm font-medium text-slate-700 transition hover:text-slate-900 md:text-[15px]"
+                >
+                  {item.title}
+                </Link>
+              ))}
+            </nav>
+          </div>
+
+          <div className="hidden shrink-0 lg:block">
+            <div className="flex items-center gap-3">
               {!isLoading && user ? (
-                <>
-                  <Link
-                    href={"/profile"}
-                    className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
-                  >
+                <Link
+                  href="/profile"
+                  className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-1.5 shadow-sm transition hover:border-slate-300"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100">
                     <ProfileIcon />
-                  </Link>
-                  <Link href={"/profile"}>
-                    <span className="block font-medium">Hello,</span>
-                    <span className="font-semibold">
-                      {user?.name?.split(" ")[0]}
-                    </span>
-                  </Link>
-                </>
+                  </span>
+                  <span className="text-sm font-medium text-slate-700">
+                    {user?.name?.split(" ")[0]}
+                  </span>
+                </Link>
               ) : (
-                <>
-                  <Link
-                    href={"/login"}
-                    className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
-                  >
+                <Link
+                  href="/login"
+                  className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-1.5 shadow-sm transition hover:border-slate-300"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100">
                     <ProfileIcon />
-                  </Link>
-                  <Link href={"/login"}>
-                    <span className="block font-medium">Hello,</span>
-                    <span className="font-semibold">
-                      {isLoading ? "..." : "Sign In"}
-                    </span>
-                  </Link>
-                </>
+                  </span>
+                  <span className="text-sm font-medium text-slate-700">
+                    {isLoading ? "..." : "Sign In"}
+                  </span>
+                </Link>
               )}
-              <Link href={"/wishlist"} className="relative">
-                <HeartIcon />
-                <div className="w-5 h-5 border-2 border-white bg-red-500 rounded-full flex items-center justify-center absolute top-[-10px] right-[-10px]">
-                  <span className="text-white font-medium text-sm">0</span>
-                </div>
-              </Link>
-              <Link href={"/cart"} className="relative">
-                <CartIcon />
-                <div className="w-5 h-5 border-2 border-white bg-red-500 rounded-full flex items-center justify-center absolute top-[-10px] right-[-10px]">
-                  <span className="text-white font-medium text-sm">0</span>
-                </div>
-              </Link>
+
+              <div className="flex items-center gap-3 pl-1">
+                <Link href="/wishlist" className="relative">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
+                    <HeartIcon />
+                  </span>
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-semibold text-white">
+                    0
+                  </span>
+                </Link>
+
+                <Link href="/cart" className="relative">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
+                    <CartIcon />
+                  </span>
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-semibold text-white">
+                    0
+                  </span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full border-t border-slate-200 bg-[#f8fafc]">
+      <div className="relative mx-auto flex h-[62px] w-[92%] max-w-[1280px] items-center justify-between gap-3 md:w-[80%]">
+        <div className="relative shrink-0">
+          <div
+            className="flex h-[52px] w-[220px] cursor-pointer items-center justify-between rounded-[16px] bg-[#3489ff] px-4 text-white shadow-[0_16px_30px_rgba(52,137,255,0.25)] transition hover:bg-blue-600 md:w-[240px]"
+            onClick={() => setShow(!show)}
+          >
+            <div className="flex items-center gap-2.5">
+              <AlignLeft size={18} />
+              <span className="text-sm font-semibold md:text-base">
+                All Departments
+              </span>
+            </div>
+            <ChevronDown
+              size={17}
+              className={`${show ? "rotate-180" : ""} transition-transform`}
+            />
+          </div>
+
+          {show && (
+            <div className="absolute left-0 top-[58px] z-50 h-[320px] w-[220px] rounded-b-2xl border border-slate-200 bg-white shadow-[0_25px_60px_rgba(15,23,42,0.12)] md:w-[240px]">
+              <div className="flex h-full flex-col divide-y divide-slate-100">
+                {[
+                  "Electronics",
+                  "Fashion",
+                  "Home & Living",
+                  "Beauty",
+                  "Kids",
+                  "Sports",
+                ].map((item) => (
+                  <Link
+                    key={item}
+                    href="#"
+                    className="flex items-center px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    {item}
+                  </Link>
+                ))}
+              </div>
             </div>
           )}
+        </div>
+
+        <div className="min-w-0 flex-1 overflow-x-auto">
+          <nav className="flex min-w-max items-center justify-center gap-3 whitespace-nowrap md:gap-6">
+            {navItems.map((item: NavItemsTypes, index: number) => (
+              <Link
+                key={index}
+                href={item.href}
+                className="text-sm font-medium text-slate-700 transition hover:text-slate-900 md:text-[15px]"
+              >
+                {item.title}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </div>

@@ -3,7 +3,6 @@ import { useMutation } from "@tanstack/react-query";
 import GoogleButton from "apps/user-ui/src/shared/components/google-button";
 import axios, { AxiosError } from "axios";
 import { Eye, EyeOff } from "lucide-react";
-import { withCoalescedInvoke } from "next/dist/lib/coalesced-function";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
@@ -97,11 +96,11 @@ const Login = () => {
               </p>
             )}
             <label className="block text-gray-700 mb-1">Password</label>
-            <div className="relative">
+            <div className="relative mb-1">
               <input
                 type={passwordVisible ? "text" : "password"}
                 placeholder="Min. 6 characters"
-                className="w-full p-2 border border-gray-300 focus:ring-2 focus:ring-blue-200 focus:outline-none !rounded mb-1"
+                className="w-full p-2 pr-10 border border-gray-300 focus:ring-2 focus:ring-blue-200 focus:outline-none !rounded mb-1"
                 {...register("password", {
                   required: "Password is required",
                   minLength: {
@@ -114,16 +113,17 @@ const Login = () => {
               <button
                 type="button"
                 onClick={() => setPasswordVisible(!passwordVisible)}
-                className="absolute inset-y-0 right-3 flex items-center text-gray-400"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                aria-label={passwordVisible ? "Hide password" : "Show password"}
               >
                 {passwordVisible ? <Eye /> : <EyeOff />}
               </button>
-              {errors.password && (
-                <p className="text-red-500 text-sm">
-                  {String(errors.password.message)}
-                </p>
-              )}
             </div>
+            {errors.password && (
+              <p className="text-red-500 text-sm">
+                {String(errors.password.message)}
+              </p>
+            )}
             <div className="flex justify-between items-center my-4">
               <label className="flex items-center text-gray-600">
                 <input
