@@ -1,8 +1,15 @@
-import React, { useEffect, useState } from "react";
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Ratings from "../ratings";
 import { Eye, Heart, ShoppingBag } from "lucide-react";
 import ProductDetailsCard from "./product-details-card";
+import { useStore } from "apps/user-ui/src/store";
+import useUser from "apps/user-ui/src/hooks/useUser";
+import useLocationTracking from "apps/user-ui/src/hooks/useLocationTracking";
+import useDeviceTracking from "apps/user-ui/src/hooks/useDeviceTracking";
+import ProductActionDialog from "./product-action-dialog";
 
 const ProductCard = ({
   product,
@@ -12,8 +19,23 @@ const ProductCard = ({
   isEvent?: boolean;
 }) => {
   const [timeLeft, setTimeLeft] = useState("");
-
   const [open, setOpen] = useState(false);
+  const [actionDialog, setActionDialog] = useState<
+    "add-to-cart" | "remove-from-wishlist" | "wishlist-added" | null
+  >(null);
+  const { user } = useUser();
+  const location = useLocationTracking();
+  const deviceInfo = useDeviceTracking();
+  const addToWishlist = useStore((state: any) => state.addToWishlist);
+  const addToCart = useStore((state: any) => state.addToCart);
+  const removeFromWishlist = useStore((state: any) => state.removeFromWishlist);
+  const wishlist = useStore((state: any) => state.wishlist);
+  const isWishlisted = wishlist.some((item: any) => item.id === product.id);
+  const cart = useStore((state: any) => state.cart);
+  const cartQuantity = cart
+    .filter((item: any) => item.id === product.id)
+    .reduce((total: number, item: any) => total + (item.quantity ?? 0), 0);
+  const closeActionDialog = useCallback(() => setActionDialog(null), []);
 
   useEffect(() => {
     if (isEvent && product?.ending_date) {
@@ -36,10 +58,12 @@ const ProductCard = ({
       }, 60000);
       return () => clearInterval(interval);
     }
+
+    return undefined;
   }, [isEvent, product?.ending_date]);
 
   return (
-    <div className="group w-full overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_16px_35px_rgba(15,23,42,0.05)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.08)]">
+    <div className="group relative w-full overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_16px_35px_rgba(15,23,42,0.05)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.08)]">
       <div className="relative overflow-hidden">
         {isEvent && (
           <div className="absolute left-3 top-3 z-10 rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md">
@@ -56,12 +80,12 @@ const ProductCard = ({
           <img
             src={
               product?.images[0]?.url ||
-              "https://images.unsplash.com/photo-1595246135406-803418233494?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTZ8fHBhY2thZ2luZ3xlbnwwfHwwfHx8MA%3D%3D"
+              "https://ik.imagekit.io/soberdavid/photo-1595246135406-803418233494.avif"
             }
             alt={product?.title}
             width={300}
             height={300}
-            className="h-[220px] w-full object-cover transition duration-500 group-hover:scale-105"
+            className="aspect-square w-full object-contain"
           />
         </Link>
       </div>
@@ -104,28 +128,62 @@ const ProductCard = ({
         )}
 
         <div className="absolute z-10 flex flex-col gap-3 right-3 top-10">
-          <div className="bg-white rounded-full p-[6px] shadow-md">
-            <Heart
-              className="cursor-pointer hover:scale-110 transition"
-              size={22}
-              fill={"red"}
-              stroke="red"
-            ></Heart>
-          </div>
+          <button
+            type="button"
+            aria-label={
+              isWishlisted
+                ? `Remove ${product?.title} from wishlist`
+                : `Add ${product?.title} to wishlist`
+            }
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+            onClick={() => {
+              if (isWishlisted) {
+                setActionDialog("remove-from-wishlist");
+                return;
+              }
 
-          <div className="bg-white rounded-full p-[6px] shadow-md">
+              addToWishlist(
+                { ...product, quantity: 1 },
+                user,
+                location,
+                deviceInfo,
+              );
+              setActionDialog("wishlist-added");
+            }}
+          >
+            <Heart
+              size={22}
+              aria-hidden="true"
+              fill={isWishlisted ? "red" : "transparent"}
+              stroke={isWishlisted ? "red" : "#4B5563"}
+            />
+          </button>
+
+          <button
+            type="button"
+            aria-label={`View ${product?.title} details`}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+            onClick={() => setOpen(true)}
+          >
             <Eye
-              className="cursor-pointer text-[#4b5563] hover:scale-110 transition"
+              className="text-[#4b5563]"
               size={22}
-              onClick={() => setOpen(!open)}
-            ></Eye>
-          </div>
-          <div className="bg-white rounded-full p-[6px] shadow-md">
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            aria-label={`Add ${product?.title} to cart`}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+            onClick={() => setActionDialog("add-to-cart")}
+          >
             <ShoppingBag
-              className="cursor-pointer text-[#4b5563] hover:scale-110 transition"
+              className="text-[#4b5563]"
               size={22}
-            ></ShoppingBag>
-          </div>
+              aria-hidden="true"
+            />
+          </button>
         </div>
 
         {open && (
@@ -133,6 +191,31 @@ const ProductCard = ({
             data={product}
             setOpen={setOpen}
           ></ProductDetailsCard>
+        )}
+
+        {actionDialog && (
+          <ProductActionDialog
+            mode={actionDialog}
+            productName={product?.title || "this product"}
+            stock={Number(product?.stock ?? 0)}
+            cartQuantity={cartQuantity}
+            colors={product?.colors ?? []}
+            sizes={product?.sizes ?? []}
+            initialOptions={product?.selectedOptions}
+            onClose={closeActionDialog}
+            onConfirm={(quantity, selectedOptions) => {
+              if (actionDialog === "remove-from-wishlist") {
+                removeFromWishlist(product.id, user, location, deviceInfo);
+              } else if (actionDialog === "add-to-cart") {
+                addToCart(
+                  { ...product, quantity, selectedOptions },
+                  user,
+                  location,
+                  deviceInfo,
+                );
+              }
+            }}
+          />
         )}
       </div>
     </div>

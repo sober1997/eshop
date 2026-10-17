@@ -45,7 +45,7 @@ const Page = () => {
           )}
 
           {!isLoading && !isError && (
-            <div className="m-auto grid grid-cols-1 gap-5 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-5">
+            <div className="m-auto grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-4 2xl:grid-cols-5">
               {products?.map((product: any) => (
                 <ProductCard key={product.id} product={product} />
               ))}

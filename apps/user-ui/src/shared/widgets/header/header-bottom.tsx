@@ -7,10 +7,18 @@ import useUser from "apps/user-ui/src/hooks/useUser";
 import ProfileIcon from "../../../assets/svgs/profile-icon";
 import HeartIcon from "../../../assets/svgs/heart-icon";
 import CartIcon from "../../../assets/svgs/cart-icon";
+import { useStore } from "apps/user-ui/src/store";
 
 function HeaderBottom({ isCompact }: { isCompact: boolean }) {
   const [show, setShow] = useState(false);
   const { user, isLoading } = useUser();
+  const wishlist = useStore((state: any) => state.wishlist);
+  const cart = useStore((state: any) => state.cart);
+  const cartCount =
+    cart?.reduce(
+      (count: number, item: any) => count + (item.quantity ?? 1),
+      0,
+    ) ?? 0;
 
   if (isCompact) {
     return (
@@ -105,7 +113,7 @@ function HeaderBottom({ isCompact }: { isCompact: boolean }) {
                     <HeartIcon />
                   </span>
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-semibold text-white">
-                    0
+                    {wishlist?.length}
                   </span>
                 </Link>
 
@@ -114,7 +122,7 @@ function HeaderBottom({ isCompact }: { isCompact: boolean }) {
                     <CartIcon />
                   </span>
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-semibold text-white">
-                    0
+                    {cartCount}
                   </span>
                 </Link>
               </div>

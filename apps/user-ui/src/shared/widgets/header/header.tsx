@@ -7,10 +7,18 @@ import HeartIcon from "../../../assets/svgs/heart-icon";
 import CartIcon from "../../../assets/svgs/cart-icon";
 import HeaderBottom from "./header-bottom";
 import useUser from "apps/user-ui/src/hooks/useUser";
+import { useStore } from "apps/user-ui/src/store";
 
 const Header = () => {
   const { user, isLoading } = useUser();
   const [isCompact, setIsCompact] = useState(false);
+  const wishlist = useStore((state: any) => state.wishlist);
+  const cart = useStore((state: any) => state.cart);
+  const cartCount =
+    cart?.reduce(
+      (count: number, item: any) => count + (item.quantity ?? 1),
+      0,
+    ) ?? 0;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -106,7 +114,7 @@ const Header = () => {
                 <HeartIcon />
               </span>
               <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-semibold text-white md:h-5 md:min-w-[20px]">
-                0
+                {wishlist?.length}
               </span>
             </Link>
 
@@ -115,7 +123,7 @@ const Header = () => {
                 <CartIcon />
               </span>
               <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-semibold text-white md:h-5 md:min-w-[20px]">
-                0
+                {cartCount}
               </span>
             </Link>
           </div>
