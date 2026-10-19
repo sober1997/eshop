@@ -22,7 +22,7 @@
       "@/*": ["./src/*"]
     },
     "outDir": "dist",
-    "rootDir": "src",
+    "rootDir": "../../",
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "include": [
@@ -33,7 +33,9 @@
     "../../apps/user-ui/.next/types/**/*.ts",
     "../../dist/apps/user-ui/.next/types/**/*.ts",
     "../../global.d.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    "../../packages/**/*.ts",
+    "../../packages/**/*.js"
   ],
   "exclude": [
     "out-tsc",

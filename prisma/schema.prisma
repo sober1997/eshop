@@ -31,6 +31,7 @@ model users {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   shopReviews shopReviews[]
+  analytics userAnalytics?
 }
 
 model shopReviews {
@@ -134,5 +135,40 @@ model products {
   updatedAt DateTime @updatedAt
   shopId String @db.ObjectId
   Shop shops @relation(fields: [shopId], references: [id])
+  analytics productAnalytics?
+}
 
+type UserAnalyticsAction {
+  productId String? @db.ObjectId
+  shopId String? @db.ObjectId
+  action String
+  timestamp DateTime @default(now())
+}
+
+model userAnalytics {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @unique @db.ObjectId
+  user users @relation(fields: [userId], references: [id])
+  lastVisited DateTime @default(now())
+  lastTrained DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  country String?
+  city String?
+  device String?
+  actions UserAnalyticsAction[]
+}
+
+model productAnalytics {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @unique @db.ObjectId
+  product products @relation(fields: [productId], references: [id])
+  shopId String? @db.ObjectId
+  views Int @default(0)
+  cartAdds Int @default(0)
+  wishListAdds Int @default(0)
+  purchases Int @default(0)
+  lastViewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
