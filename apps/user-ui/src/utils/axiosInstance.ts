@@ -18,6 +18,7 @@ const PUBLIC_AUTH_PATHS = [
   "/signup",
   "/forgot-password",
   "/reset-password",
+  "/set-password",
 ];
 
 const isPublicAuthPage = () => {

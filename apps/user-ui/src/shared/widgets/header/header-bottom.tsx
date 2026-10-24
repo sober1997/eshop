@@ -3,15 +3,13 @@ import React, { useState } from "react";
 import { AlignLeft, ChevronDown } from "lucide-react";
 import { navItems } from "apps/user-ui/src/configs/constants";
 import Link from "next/link";
-import useUser from "apps/user-ui/src/hooks/useUser";
-import ProfileIcon from "../../../assets/svgs/profile-icon";
+import AccountMenu from "apps/user-ui/src/shared/components/account-menu";
 import HeartIcon from "../../../assets/svgs/heart-icon";
 import CartIcon from "../../../assets/svgs/cart-icon";
 import { useStore } from "apps/user-ui/src/store";
 
 function HeaderBottom({ isCompact }: { isCompact: boolean }) {
   const [show, setShow] = useState(false);
-  const { user, isLoading } = useUser();
   const wishlist = useStore((state: any) => state.wishlist);
   const cart = useStore((state: any) => state.cart);
   const cartCount =
@@ -79,34 +77,9 @@ function HeaderBottom({ isCompact }: { isCompact: boolean }) {
             </nav>
           </div>
 
-          <div className="hidden shrink-0 lg:block">
-            <div className="flex items-center gap-3">
-              {!isLoading && user ? (
-                <Link
-                  href="/profile"
-                  className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-1.5 shadow-sm transition hover:border-slate-300"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100">
-                    <ProfileIcon />
-                  </span>
-                  <span className="text-sm font-medium text-slate-700">
-                    {user?.name?.split(" ")[0]}
-                  </span>
-                </Link>
-              ) : (
-                <Link
-                  href="/login"
-                  className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-1.5 shadow-sm transition hover:border-slate-300"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100">
-                    <ProfileIcon />
-                  </span>
-                  <span className="text-sm font-medium text-slate-700">
-                    {isLoading ? "..." : "Sign In"}
-                  </span>
-                </Link>
-              )}
-
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="hidden items-center gap-3 lg:flex">
+              <AccountMenu compact />
               <div className="flex items-center gap-3 pl-1">
                 <Link href="/wishlist" className="relative">
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
@@ -126,6 +99,9 @@ function HeaderBottom({ isCompact }: { isCompact: boolean }) {
                   </span>
                 </Link>
               </div>
+            </div>
+            <div className="lg:hidden">
+              <AccountMenu compact />
             </div>
           </div>
         </div>

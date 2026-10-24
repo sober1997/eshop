@@ -25,6 +25,7 @@ model users {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   name String
   email String @unique
+  googleId String? @unique
   password String?
   following String[]
   avator images[]

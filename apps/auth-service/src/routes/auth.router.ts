@@ -8,6 +8,11 @@ import {
   verifyUserForgotPassword,
   verifyUser,
   getUser,
+  loginWithGoogle,
+  requestGooglePasswordSetup,
+  verifyGooglePasswordSetupOtp,
+  setGoogleAccountPassword,
+  logoutUser,
   registerSeller,
   verifySeller,
   createShop,
@@ -23,6 +28,11 @@ const router: Router = express.Router();
 router.post("/user-registration", userRegistration);
 router.post("/verify-user", verifyUser);
 router.post("/login-user", loginUser);
+router.post("/google-login", loginWithGoogle);
+router.post("/google-password/request-otp", requestGooglePasswordSetup);
+router.post("/google-password/verify-otp", verifyGooglePasswordSetupOtp);
+router.post("/google-password/set", setGoogleAccountPassword);
+router.post("/logout-user", logoutUser);
 router.post("/refresh-token", refreshToken);
 router.get("/logged-in-user", isAuthenticated, isUser, getUser);
 router.post("/forgot-password-user", userForgotPassword);

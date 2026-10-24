@@ -1,4 +1,5 @@
 // Register a new user
+import { createHash, randomBytes } from "crypto";
 import { NextFunction, Request, Response } from "express";
 import {
   validateRegistrationData,
@@ -9,16 +10,42 @@ import {
   handleForgotPassword,
   verifyForgetPasswordOtp,
 } from "../utils/auth.helper";
+import redis from "@packages/libs/redis";
 import prisma from "@packages/libs/prisma";
 import { AuthError, ValidationError } from "@packages/error-handler";
 import bcrypt from "bcryptjs";
 import jwt, { JsonWebTokenError } from "jsonwebtoken";
 import { setCookie } from "../utils/cookies/setCookie";
 import Stripe from "stripe";
+import { OAuth2Client } from "google-auth-library";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-07-29.dahlia",
 });
+const googleClient = new OAuth2Client();
+const GOOGLE_PASSWORD_SETUP_TTL_SECONDS = 10 * 60;
+
+const googlePasswordSetupKey = (token: string) =>
+  `google-password-setup:${createHash("sha256").update(token).digest("hex")}`;
+
+const setUserSession = (res: Response, userId: string) => {
+  res.clearCookie("seller_access_token");
+  res.clearCookie("seller_refresh_token");
+
+  const accessToken = jwt.sign(
+    { id: userId, role: "user" },
+    process.env.ACCESS_TOKEN_SECRET as string,
+    { expiresIn: "15m" },
+  );
+  const refreshToken = jwt.sign(
+    { id: userId, role: "user" },
+    process.env.REFRESH_TOKEN_SECRET as string,
+    { expiresIn: "7d" },
+  );
+
+  setCookie(res, "access_token", accessToken);
+  setCookie(res, "refresh_token", refreshToken);
+};
 
 export const userRegistration = async (
   req: Request,
@@ -96,31 +123,18 @@ export const loginUser = async (
     if (!existingUser) {
       return next(new AuthError("User does not exist with this email"));
     }
+    if (!existingUser.password) {
+      return next(new AuthError("Use Google sign-in for this account"));
+    }
     const isPasswordValid = await bcrypt.compare(
       password,
-      existingUser.password!,
+      existingUser.password,
     );
     if (!isPasswordValid) {
       return next(new AuthError("Invalid email or password"));
     }
 
-    res.clearCookie("seller_access_token");
-    res.clearCookie("seller_refresh_token");
-    // Generate access and refresh token
-    const accessToken = jwt.sign(
-      { id: existingUser.id, role: "user" },
-      process.env.ACCESS_TOKEN_SECRET as string,
-      { expiresIn: "15m" },
-    );
-    const refreshToken = jwt.sign(
-      { id: existingUser.id, role: "user" },
-      process.env.REFRESH_TOKEN_SECRET as string,
-      { expiresIn: "7d" },
-    );
-
-    // store the refresh and access token in an http only secure cookie
-    setCookie(res, "access_token", accessToken);
-    setCookie(res, "refresh_token", refreshToken);
+    setUserSession(res, existingUser.id);
     res.status(200).json({
       success: true,
       message: "Login successful",
@@ -133,6 +147,241 @@ export const loginUser = async (
   } catch (error) {
     return next(error);
   }
+};
+
+export const loginWithGoogle = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const credential = (req.body as { credential?: unknown } | undefined)
+      ?.credential;
+
+    if (!clientId) {
+      return next(new AuthError("Google sign-in is not configured"));
+    }
+    if (typeof credential !== "string" || !credential) {
+      return next(new ValidationError("Google credential is required"));
+    }
+
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch (error) {
+      if (error instanceof Error && error.name === "GaxiosError") {
+        return next(error);
+      }
+      return next(new AuthError("Invalid Google credential"));
+    }
+
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      return next(new AuthError("Google account email must be verified"));
+    }
+
+    let user = await prisma.users.findUnique({
+      where: { googleId: payload.sub },
+    });
+
+    if (!user) {
+      const existingEmailUser = await prisma.users.findUnique({
+        where: { email: payload.email },
+      });
+
+      if (existingEmailUser?.googleId) {
+        return next(new AuthError("This email is linked to another Google account"));
+      }
+
+      if (existingEmailUser) {
+        const emailDomain = payload.email.split("@")[1]?.toLowerCase();
+        const isGoogleAuthoritativeEmail =
+          emailDomain === "gmail.com" ||
+          (typeof payload.hd === "string" &&
+            payload.hd.toLowerCase() === emailDomain);
+
+        if (!isGoogleAuthoritativeEmail) {
+          return next(
+            new AuthError(
+              "Sign in with your existing password before linking this Google account",
+            ),
+          );
+        }
+
+        user = await prisma.users.update({
+          where: { id: existingEmailUser.id },
+          data: { googleId: payload.sub },
+        });
+      } else {
+        user = await prisma.users.create({
+          data: {
+            name: payload.name?.trim() || payload.email.split("@")[0],
+            email: payload.email,
+            googleId: payload.sub,
+          },
+        });
+      }
+    }
+
+    setUserSession(res, user.id);
+    return res.status(200).json({
+      success: true,
+      message: "Login successful",
+      user: { id: user.id, name: user.name, email: user.email },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const requestGooglePasswordSetup = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { email } = req.body as { email?: unknown };
+    if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return next(new ValidationError("A valid email address is required"));
+    }
+
+    const user = await prisma.users.findUnique({ where: { email } });
+    if (user && !user.password) {
+      await checkOtpRestrictions(email);
+      await trackOtpRequests(email);
+      await sendOtp(user.name, email, "forgot-password-user-mail");
+    }
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "If this email belongs to a Google account without a password, a verification code has been sent.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const verifyGooglePasswordSetupOtp = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { email, otp } = req.body as {
+      email?: unknown;
+      otp?: unknown;
+    };
+    if (
+      typeof email !== "string" ||
+      typeof otp !== "string" ||
+      !/^\d{4}$/.test(otp)
+    ) {
+      return next(new ValidationError("Email and a 4-digit code are required"));
+    }
+
+    const user = await prisma.users.findUnique({ where: { email } });
+    if (!user || user.password) {
+      return next(new AuthError("Invalid or expired verification code"));
+    }
+
+    await verifyOtp(email, otp);
+    const resetToken = randomBytes(32).toString("base64url");
+    await redis.set(
+      googlePasswordSetupKey(resetToken),
+      JSON.stringify({ userId: user.id }),
+      "EX",
+      GOOGLE_PASSWORD_SETUP_TTL_SECONDS,
+    );
+
+    return res.status(200).json({
+      success: true,
+      resetToken,
+      message: "Email verified. You can now set a password.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const setGoogleAccountPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { resetToken, newPassword } = req.body as {
+      resetToken?: unknown;
+      newPassword?: unknown;
+    };
+    if (
+      typeof resetToken !== "string" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(resetToken)
+    ) {
+      return next(new ValidationError("A valid password setup token is required"));
+    }
+    if (
+      typeof newPassword !== "string" ||
+      newPassword.length < 8 ||
+      Buffer.byteLength(newPassword, "utf8") > 72
+    ) {
+      return next(
+        new ValidationError(
+          "Password must be at least 8 characters and no more than 72 bytes",
+        ),
+      );
+    }
+
+    const setupGrant = await redis.getdel(googlePasswordSetupKey(resetToken));
+    if (!setupGrant) {
+      return next(
+        new AuthError("Password setup verification expired. Please start again"),
+      );
+    }
+
+    const grant = JSON.parse(setupGrant) as { userId?: unknown };
+    if (typeof grant.userId !== "string") {
+      return next(new AuthError("Invalid password setup verification"));
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const result = await prisma.users.updateMany({
+      where: {
+        id: grant.userId,
+        OR: [{ password: null }, { password: { isSet: false } }],
+      },
+      data: { password: passwordHash },
+    });
+    if (result.count !== 1) {
+      return next(
+        new AuthError("This account already has a password or no longer exists"),
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Password set successfully. You can now sign in with email.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const logoutUser = (_req: Request, res: Response) => {
+  const isProduction = process.env.NODE_ENV === "production";
+  const cookieOptions = {
+    path: "/",
+    secure: isProduction,
+    sameSite: isProduction ? ("none" as const) : ("lax" as const),
+  };
+
+  res.clearCookie("access_token", cookieOptions);
+  res.clearCookie("refresh_token", cookieOptions);
+  return res.status(200).json({ success: true, message: "Logout successful" });
 };
 
 // refresh token

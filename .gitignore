@@ -16,6 +16,9 @@ node_modules
 *.launch
 .settings/
 *.sublime-workspace
+.agents/
+.claude/
+.cursor/
 
 # IDE - VSCode
 .vscode/*
@@ -45,7 +48,7 @@ Thumbs.db
 
 test-output
 
-/generated/prisma
+/prisma/generated
 
 # Next.js
 .next
@@ -53,3 +56,5 @@ out
 
 .env
 .env.*
+
+certs/.

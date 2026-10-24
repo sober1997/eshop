@@ -15,6 +15,7 @@ const useUser = () => {
     "/signup",
     "/forgot-password",
     "/reset-password",
+    "/set-password",
   ];
   const shouldSkipUserCheck = publicAuthRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
@@ -26,7 +27,7 @@ const useUser = () => {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["user", pathname],
+    queryKey: ["user"],
     queryFn: fetchUser,
     staleTime: 1000 * 60 * 5,
     retry: 1,

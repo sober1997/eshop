@@ -1,5 +1,5 @@
 "use client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import GoogleButton from "apps/user-ui/src/shared/components/google-button";
 import axios, { AxiosError } from "axios";
 import { Eye, EyeOff } from "lucide-react";
@@ -18,6 +18,7 @@ const Login = () => {
   const [serverError, setServerError] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const {
     register,
@@ -36,12 +37,35 @@ const Login = () => {
     },
     onSuccess: (data) => {
       setServerError(null);
-      router.push("/");
+      queryClient.setQueryData(["user"], data.user);
+      router.replace("/");
     },
     onError: (error: AxiosError) => {
       const errorMessage =
         (error.response?.data as { message?: string })?.message ||
         "Invalid credentials!";
+      setServerError(errorMessage);
+    },
+  });
+
+  const googleLoginMutation = useMutation({
+    mutationFn: async (credential: string) => {
+      const response = await axios.post(
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-login`,
+        { credential },
+        { withCredentials: true },
+      );
+      return response.data;
+    },
+    onSuccess: (data) => {
+      setServerError(null);
+      queryClient.setQueryData(["user"], data.user);
+      router.replace("/");
+    },
+    onError: (error: AxiosError) => {
+      const errorMessage =
+        (error.response?.data as { message?: string })?.message ||
+        "Unable to sign in with Google.";
       setServerError(errorMessage);
     },
   });
@@ -69,7 +93,11 @@ const Login = () => {
               Sign up
             </Link>
           </p>
-          <GoogleButton />
+          <GoogleButton
+            text="signin_with"
+            disabled={googleLoginMutation.isPending || loginMutation.isPending}
+            onCredential={(credential) => googleLoginMutation.mutate(credential)}
+          />
           <div className="flex items-center my-5 text-gray-400 text-sm">
             <div className="flex-1 border-t border-gray-300" />
             <span className="px-3"> or Sign in with Email</span>
@@ -138,12 +166,19 @@ const Login = () => {
                 Forgot Password?
               </Link>
             </div>
+            <p className="mb-4 text-right text-sm">
+              <Link href="/set-password" className="text-blue-600 underline">
+                Set a password for a Google account
+              </Link>
+            </p>
             <button
               type="submit"
-              disabled={loginMutation.isPending}
+              disabled={loginMutation.isPending || googleLoginMutation.isPending}
               className="w-full text-lg cursor-pointer bg-black text-white py-2 rounded-lg"
             >
-              {loginMutation?.isPending ? "Logging in..." : "Login"}
+              {loginMutation.isPending || googleLoginMutation.isPending
+                ? "Logging in..."
+                : "Login"}
             </button>
             {serverError && (
               <p className="text-red-500 text-sm mt-2">{serverError}</p>

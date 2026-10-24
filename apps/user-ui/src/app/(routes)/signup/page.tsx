@@ -1,5 +1,5 @@
 "use client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import GoogleButton from "apps/user-ui/src/shared/components/google-button";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
@@ -21,8 +21,10 @@ const Signup = () => {
   const [timer, setTimer] = useState(60);
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [userData, setUserData] = useState<FormData | null>(null);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const {
     register,
@@ -76,6 +78,28 @@ const Signup = () => {
     },
   });
 
+  const googleLoginMutation = useMutation({
+    mutationFn: async (credential: string) => {
+      const response = await axios.post(
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-login`,
+        { credential },
+        { withCredentials: true },
+      );
+      return response.data;
+    },
+    onSuccess: (data) => {
+      setGoogleError(null);
+      queryClient.setQueryData(["user"], data.user);
+      router.replace("/");
+    },
+    onError: (error: AxiosError) => {
+      setGoogleError(
+        (error.response?.data as { message?: string })?.message ||
+          "Unable to sign in with Google.",
+      );
+    },
+  });
+
   const onSubmit = (data: FormData) => {
     signupMutation.mutate(data);
   };
@@ -125,7 +149,16 @@ const Signup = () => {
               Login
             </Link>
           </p>
-          <GoogleButton />
+          <GoogleButton
+            text="signup_with"
+            disabled={googleLoginMutation.isPending}
+            onCredential={(credential) => googleLoginMutation.mutate(credential)}
+          />
+          {googleError && (
+            <p className="mt-2 text-center text-sm text-red-600" role="alert">
+              {googleError}
+            </p>
+          )}
           <div className="flex items-center my-5 text-gray-400 text-sm">
             <div className="flex-1 border-t border-gray-300" />
             <span className="px-3"> or Sign in with Email</span>

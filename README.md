@@ -25,6 +25,33 @@ To create a production bundle:
 npx nx build auth-service
 ```
 
+## Google sign-in
+
+Create a Google OAuth client ID for a web application and add the user UI's
+origins to its authorized JavaScript origins. Configure the same client ID in
+both environments:
+
+- `GOOGLE_CLIENT_ID` in the auth-service environment
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the user UI environment at build time
+
+Google credentials are verified by the auth service before a user session is
+created. No Google client secret is required for this ID-token sign-in flow.
+The `users.googleId` field stores Google's stable account ID, and `/set-password`
+lets passwordless users verify their email with an OTP before setting an Eshop
+password. To apply the added optional field and unique index to MongoDB, first
+confirm `DATABASE_URL` points to the intended development database, then run
+`npx prisma db push`. Back up production data before applying schema changes
+there.
+
+## Kafka TLS
+
+The Kafka client verifies the broker certificate by default. If your broker
+uses a private CA (for example, an Aiven Kafka service), download its CA
+certificate from the provider and set `KAFKA_SSL_CA_PATH` to the certificate
+file's path in the environment used to run the Kafka service and user UI.
+Certificate verification remains enabled; do not disable TLS verification to
+work around certificate errors.
+
 To see all available targets to run for a project, run:
 
 ```sh
