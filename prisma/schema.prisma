@@ -27,12 +27,13 @@ model users {
   email String @unique
   googleId String? @unique
   password String?
-  following String[]
+  following String[] @db.ObjectId
   avator images[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   shopReviews shopReviews[]
   analytics userAnalytics?
+  followedShops shops[] @relation("ShopFollowers", fields: [following], references: [id])
 }
 
 model shopReviews {
@@ -62,9 +63,21 @@ model shops {
   reviews shopReviews[]
   sellerId String @unique @db.ObjectId
   sellers sellers @relation(fields: [sellerId], references: [id])
+  followerIds String[] @default([]) @db.ObjectId
+  followers users[] @relation("ShopFollowers", fields: [followerIds], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   products products[]
+  orders orders[]
+}
+
+model orders {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  shopId String @db.ObjectId
+  shop shops @relation(fields: [shopId], references: [id])
+  total Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model sellers {

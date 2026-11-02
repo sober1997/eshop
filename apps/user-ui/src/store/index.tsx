@@ -100,13 +100,21 @@ export const useStore = create<Store>()(
             return {
               cart: state.cart.map((item) =>
                 getCartItemKey(item) === cartKey
-                  ? { ...item, ...product, cartKey, quantity }
+                  ? {
+                      ...item,
+                      ...product,
+                      cartKey,
+                      quantity: (item.quantity ?? 1) + 1,
+                    }
                   : item
               ),
             };
           }
           return {
-            cart: [...state.cart, { ...product, cartKey, quantity }],
+            cart: [
+              ...state.cart,
+              { ...product, cartKey, quantity: product?.quantity },
+            ],
           };
         });
 
