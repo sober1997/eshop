@@ -1,3 +1,11 @@
+import { z } from 'zod';
+import { httpEnv, loadEnv, mongoEnv } from '@packages/libs/config';
+import prisma from '@packages/libs/prisma';
+import {
+  createServiceApp,
+  finishServiceApp,
+  startServer,
+} from '@packages/libs/service/app';
 import { getKafka } from '@packages/utils/kafka';
 import {
   analyticsActions,
@@ -5,7 +13,37 @@ import {
   type AnalyticsEvent,
 } from './services/analytics.service';
 
+const config = loadEnv({
+  ...httpEnv,
+  ...mongoEnv,
+  PORT: z.coerce.number().int().default(6004),
+});
+
 const consumer = getKafka().consumer({ groupId: 'user-events-group' });
+
+// Ready once the consumer has joined its group; not ready after a crash.
+let consumerReady = false;
+consumer.on(consumer.events.GROUP_JOIN, () => {
+  consumerReady = true;
+});
+consumer.on(consumer.events.CRASH, () => {
+  consumerReady = false;
+});
+
+// A consumer has no API, but it still needs health, readiness and metrics
+// endpoints for Kubernetes probes and Prometheus.
+const { app, logger } = createServiceApp({
+  service: 'kafka-service',
+  corsOrigins: [],
+  parseBody: false,
+  readinessChecks: {
+    mongodb: () => prisma.$runCommandRaw({ ping: 1 }),
+    kafka: async () => {
+      if (!consumerReady) throw new Error('consumer has not joined its group');
+    },
+  },
+});
+finishServiceApp(app);
 
 const eventQueue: AnalyticsEvent[] = [];
 const validActions = new Set<string>(analyticsActions);
@@ -39,7 +77,7 @@ const processQueue = async () => {
       try {
         await processAnalyticsEvent(event);
       } catch (error) {
-        console.error('Error processing analytics event:', error);
+        logger.error({ err: error, event }, 'failed to process analytics event');
       }
     }
   } finally {
@@ -63,15 +101,29 @@ export const consumeKafkaMessages = async () => {
       try {
         const event: unknown = JSON.parse(message.value.toString());
         if (!isAnalyticsEvent(event)) {
-          console.error('Ignoring invalid analytics event:', event);
+          logger.warn({ event }, 'ignoring invalid analytics event');
           return;
         }
         eventQueue.push(event);
       } catch (error) {
-        console.error('Failed to parse analytics event:', error);
+        logger.warn({ err: error }, 'failed to parse analytics event');
       }
     },
   });
 };
 
-consumeKafkaMessages().catch(console.error);
+startServer(app, {
+  port: config.PORT,
+  host: config.HOST,
+  logger,
+  onShutdown: async () => {
+    await consumer.disconnect();
+    await processQueue();
+    await prisma.$disconnect();
+  },
+});
+
+consumeKafkaMessages().catch((error) => {
+  logger.fatal({ err: error }, 'kafka consumer failed to start');
+  process.exit(1);
+});
