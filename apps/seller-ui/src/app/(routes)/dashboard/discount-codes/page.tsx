@@ -19,8 +19,8 @@ const Page = () => {
   const { data: discountCodes = [], isLoading } = useQuery({
     queryKey: ["shop-discounts"],
     queryFn: async () => {
-      const res = await axiosInstance.get("/product/api/get-discount-codes");
-      return res?.data?.discount_codes || [];
+      const res = await axiosInstance.get("/api/v1/sellers/me/discount-codes");
+      return res?.data?.data || [];
     },
   });
 
@@ -41,7 +41,7 @@ const Page = () => {
 
   const createDiscountCodeMutation = useMutation({
     mutationFn: async (data) => {
-      await axiosInstance.post("/product/api/create-discount-code", data);
+      await axiosInstance.post("/api/v1/sellers/me/discount-codes", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["shop-discounts"] });
@@ -53,7 +53,7 @@ const Page = () => {
   const deleteDiscountCodeMutation = useMutation({
     mutationFn: async (discountId) => {
       await axiosInstance.delete(
-        `/product/api/delete-discount-code/${discountId}`,
+        `/api/v1/sellers/me/discount-codes/${discountId}`,
       );
     },
     onSuccess: () => {

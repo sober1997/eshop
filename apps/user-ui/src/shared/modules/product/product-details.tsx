@@ -162,15 +162,16 @@ const ProductDetails = ({ productDetails }: { productDetails: any }) => {
     try {
       const query = new URLSearchParams();
 
-      query.set('priceRange', priceRange.join(','));
+      query.set('minPrice', String(priceRange[0]));
+      query.set('maxPrice', String(priceRange[1]));
       query.set('page', '1');
       query.set('limit', '5');
 
       const res = await axiosInstance.get(
-        `/product/api/get-filtered-products?{query.toString()}`
+        `/api/v1/products?${query.toString()}`
       );
 
-      setRecommendedProducts(res.data.products);
+      setRecommendedProducts(res.data.data);
     } catch (error) {
       console.error('Failed to fetch fileter products', error);
     }

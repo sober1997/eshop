@@ -37,17 +37,19 @@ type Product = {
 };
 
 const fetchProducts = async (): Promise<Product[]> => {
-  const res = await axiosInstance.get("/product/api/get-shop-products");
+  const res = await axiosInstance.get("/api/v1/sellers/me/products", {
+    params: { limit: 100 },
+  });
 
-  return res?.data?.products ?? [];
+  return res?.data?.data ?? [];
 };
 
 const deleteProduct = async (productId: string) => {
-  await axiosInstance.delete(`/product/api/delete-product/${productId}`);
+  await axiosInstance.delete(`/api/v1/products/${productId}`);
 };
 
 const restoreProduct = async (productId: string) => {
-  await axiosInstance.put(`/product/api/restore-product/${productId}`);
+  await axiosInstance.post(`/api/v1/products/${productId}/restore`);
 };
 
 const ProductList = () => {
