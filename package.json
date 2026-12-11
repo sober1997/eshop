@@ -15,6 +15,8 @@
     "db:migrate": "migrate-mongo up",
     "db:migrate:status": "migrate-mongo status",
     "db:migrate:down": "migrate-mongo down",
+    "db:explain": "node scripts/explain-indexes.mjs",
+    "db:seed": "node scripts/seed-catalog.mjs",
     "user:role": "node scripts/set-user-role.mjs",
     "test:integration": "jest -c packages/jest.int.config.js --runInBand"
   },

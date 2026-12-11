@@ -23,6 +23,18 @@ jobs:
     name: Typecheck, test and build services
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # The same image as docker-compose: a single-node replica set.
+      mongodb:
+        image: mongodb/mongodb-atlas-local:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 20s
     steps:
       - uses: actions/checkout@v4
 
@@ -42,5 +54,15 @@ jobs:
       # Real Redis (and later MongoDB/Kafka) via Testcontainers; GitHub's
       # Ubuntu runners provide the Docker daemon.
       - run: npm run test:integration
+
+      # Apply every migration to an empty database, seed a catalog, then
+      # check with explain() that each hot query is served by its index.
+      - name: Migrations and index plans
+        env:
+          DATABASE_URL: mongodb://localhost:27017/eshop?directConnection=true
+        run: |
+          npm run db:migrate
+          npm run db:seed
+          npm run db:explain
 
       - run: npm run build:services
