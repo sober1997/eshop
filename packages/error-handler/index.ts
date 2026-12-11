@@ -29,6 +29,14 @@ export class ValidationError extends AppError {
   }
 }
 
+// 401: the caller is not authenticated (missing, expired or invalid token).
+export class UnauthorizedError extends AppError {
+  constructor(message = "Unauthorized") {
+    super(message, 401);
+  }
+}
+
+// 403: the caller is authenticated but not allowed to do this.
 export class AuthError extends AppError {
   constructor(message = "Forbidden accesss") {
     super(message, 403);

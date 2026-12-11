@@ -14,9 +14,13 @@ import {
 } from "../utils/auth.helper";
 import redis from "@packages/libs/redis";
 import prisma from "@packages/libs/prisma";
-import { AuthError, ValidationError } from "@packages/error-handler";
+import {
+  AuthError,
+  UnauthorizedError,
+  ValidationError,
+} from "@packages/error-handler";
 import bcrypt from "bcryptjs";
-import jwt, { JsonWebTokenError } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import { setCookie } from "../utils/cookies/setCookie";
 import Stripe from "stripe";
 import { OAuth2Client } from "google-auth-library";
@@ -406,41 +410,47 @@ export const refreshToken = async (
       req.cookies["refresh_token"] ||
       req.cookies["seller_refresh_token"] ||
       req.headers.authorization?.split(" ")[1];
-    if (!refreshToken)
-      return new ValidationError("Unauthorized! No refresh token.");
-
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.REFRESH_TOKEN_SECRET as string,
-    ) as { id: string; role: string };
-
-    if (!decoded || !decoded.id || !decoded.role) {
-      return new JsonWebTokenError("Forbidden! Invalid refresh token.");
+    if (!refreshToken) {
+      return next(new UnauthorizedError("No refresh token"));
     }
 
-    let account;
-    if (decoded.role === "user")
-      account = await prisma.users.findUnique({ where: { id: decoded.id } });
-    else if (decoded.role == "seller") {
-      account = await prisma.sellers.findUnique({
-        where: { id: decoded.id },
-        include: { shop: true },
-      });
+    let decoded: { id?: string; role?: string };
+    try {
+      decoded = jwt.verify(
+        refreshToken,
+        process.env.REFRESH_TOKEN_SECRET as string,
+      ) as { id?: string; role?: string };
+    } catch {
+      return next(new UnauthorizedError("Refresh token expired or invalid"));
     }
-    if (!account) return new AuthError("Forbidden! User/Seller not found!");
+    if (!decoded.id || (decoded.role !== "user" && decoded.role !== "seller")) {
+      return next(new UnauthorizedError("Refresh token expired or invalid"));
+    }
+
+    const account =
+      decoded.role === "user"
+        ? await prisma.users.findUnique({
+            where: { id: decoded.id },
+            select: { id: true },
+          })
+        : await prisma.sellers.findUnique({
+            where: { id: decoded.id },
+            select: { id: true },
+          });
+    if (!account) return next(new UnauthorizedError("Account not found"));
 
     const newAccessToken = jwt.sign(
       { id: decoded.id, role: decoded.role },
       process.env.ACCESS_TOKEN_SECRET as string,
       { expiresIn: "15m" },
     );
-    if (decoded.role == "user") setCookie(res, "access_token", newAccessToken);
-    else if (decoded.role == "seller")
-      setCookie(res, "seller_access_token", newAccessToken);
+    setCookie(
+      res,
+      decoded.role === "seller" ? "seller_access_token" : "access_token",
+      newAccessToken,
+    );
 
-    req.role = decoded.role;
-
-    return res.status(201).json({ success: true });
+    return res.status(200).json({ success: true });
   } catch (error) {
     return next(error);
   }
