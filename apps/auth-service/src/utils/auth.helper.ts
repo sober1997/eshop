@@ -133,13 +133,68 @@ export const handleForgotPassword = async (
   });
 };
 
-export const verifyForgetPasswordOtp = async (req: Request, res: Response) => {
+const PASSWORD_RESET_TTL_SECONDS = 10 * 60;
+
+const passwordResetKey = (token: string) =>
+  `password-reset:${crypto.createHash("sha256").update(token).digest("hex")}`;
+
+// After the OTP is verified, issue a single-use reset token. Only a hash of
+// the token is stored, so a Redis dump cannot be replayed to reset passwords.
+export const verifyForgetPasswordOtp = async (
+  req: Request,
+  res: Response,
+  userType: "user" | "seller",
+) => {
   const { email, otp } = req.body;
   if (!email || !otp) {
     throw new ValidationError("Email and OTP are required");
   }
   await verifyOtp(email, otp);
+
+  const resetToken = crypto.randomBytes(32).toString("base64url");
+  await redis.set(
+    passwordResetKey(resetToken),
+    JSON.stringify({ email, userType }),
+    "EX",
+    PASSWORD_RESET_TTL_SECONDS,
+  );
+
   res.status(200).json({
     message: "OTP verified successfully. You can now reset your password.",
+    resetToken,
   });
+};
+
+// Atomically consume a reset token. Returns the email it was issued for,
+// or null if the token is unknown, expired, already used, or for another
+// account type.
+export const consumePasswordResetToken = async (
+  token: unknown,
+  userType: "user" | "seller",
+): Promise<string | null> => {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    return null;
+  }
+  const grant = await redis.getdel(passwordResetKey(token));
+  if (!grant) return null;
+  const parsed = JSON.parse(grant) as { email?: unknown; userType?: unknown };
+  if (parsed.userType !== userType || typeof parsed.email !== "string") {
+    return null;
+  }
+  return parsed.email;
+};
+
+// bcrypt only uses the first 72 bytes of its input, so longer passwords
+// would be silently truncated.
+export const validateNewPassword = (password: unknown): string => {
+  if (
+    typeof password !== "string" ||
+    password.length < 8 ||
+    Buffer.byteLength(password, "utf8") > 72
+  ) {
+    throw new ValidationError(
+      "Password must be at least 8 characters and no more than 72 bytes",
+    );
+  }
+  return password;
 };

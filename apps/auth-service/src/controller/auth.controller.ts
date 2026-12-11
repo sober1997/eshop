@@ -9,6 +9,8 @@ import {
   verifyOtp,
   handleForgotPassword,
   verifyForgetPasswordOtp,
+  consumePasswordResetToken,
+  validateNewPassword,
 } from "../utils/auth.helper";
 import redis from "@packages/libs/redis";
 import prisma from "@packages/libs/prisma";
@@ -468,33 +470,38 @@ export const verifyUserForgotPassword = async (
   next: NextFunction,
 ) => {
   try {
-    await verifyForgetPasswordOtp(req, res);
+    await verifyForgetPasswordOtp(req, res, "user");
   } catch (error) {
     return next(error);
   }
 };
 
-// Reset user password
+// Reset user password. Requires the single-use token issued by
+// verifyUserForgotPassword, so knowing an email address is not enough.
 export const resetUserPassword = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const { email, newPassword } = req.body;
-    if (!email || !newPassword) {
-      return next(new ValidationError("Email and new password are required"));
+    const { resetToken } = req.body;
+    const newPassword = validateNewPassword(req.body.newPassword);
+
+    const email = await consumePasswordResetToken(resetToken, "user");
+    if (!email) {
+      return next(
+        new AuthError("Password reset verification expired. Please start again"),
+      );
     }
 
     const user = await prisma.users.findUnique({ where: { email } });
     if (!user) {
-      return next(
-        new ValidationError(`No account found with user and ${email}!`),
-      );
+      return next(new AuthError("Password reset verification is invalid"));
     }
 
     // compare new password with old password
-    const isSamePassword = await bcrypt.compare(newPassword, user.password!);
+    const isSamePassword =
+      !!user.password && (await bcrypt.compare(newPassword, user.password));
     if (isSamePassword)
       return next(
         new ValidationError(
