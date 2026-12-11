@@ -23,8 +23,11 @@ const isAuthenticated = async (req: any, res: Response, next: NextFunction) => {
 
     let account;
     if (decoded.role == "user") {
+      // Never load the password hash into req: it would leak through any
+      // handler that echoes the account back (e.g. /logged-in-user).
       account = await prisma.users.findUnique({
         where: { id: decoded.id },
+        omit: { password: true },
       });
 
       req.user = account;
@@ -32,6 +35,7 @@ const isAuthenticated = async (req: any, res: Response, next: NextFunction) => {
       account = await prisma.sellers.findUnique({
         where: { id: decoded.id },
         include: { shop: true },
+        omit: { password: true },
       });
       req.seller = account;
     }
