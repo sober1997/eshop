@@ -89,4 +89,6 @@ export const deletedProduct = z.object({
   }),
 });
 
-export const topShop = shopSummary.extend({ totalSales: z.number() });
+export const topShop = shopSummary.extend({
+  totalSalesCents: z.number().int().meta({ description: 'Paid revenue in cents' }),
+});

@@ -88,16 +88,120 @@ model shops {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   products products[]
-  orders orders[]
+  shopOrders shop_orders[]
+}
+
+// --- Orders -------------------------------------------------------------
+//
+// A checkout creates one `orders` document (what the customer bought and
+// paid for) and one `shop_orders` document per shop in the cart (what each
+// vendor fulfils and gets paid for). Items are embedded in the shop order:
+// they are always read with it, never change after checkout, and keep the
+// title and price at the time of purchase even if the product changes or
+// is deleted later. Accounts, shops and products are referenced by id.
+//
+// Amounts are integers in cents: floating-point dollars cannot represent
+// most prices exactly (0.1 + 0.2 != 0.3), and Stripe takes cents.
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+type OrderItem {
+  productId String @db.ObjectId
+  title String
+  slug String
+  image String?
+  unitPriceCents Int
+  quantity Int
+  discountCents Int @default(0)
+  totalCents Int
+  color String?
+  size String?
+}
+
+type StatusChange {
+  status OrderStatus
+  at DateTime
+  // "customer", "seller", "admin" or "system"
+  by String
+  reason String?
+}
+
+type ShippingAddress {
+  name String
+  line1 String
+  line2 String?
+  city String
+  postalCode String
+  country String
+  phone String?
 }
 
 model orders {
   id String @id @default(auto()) @map("_id") @db.ObjectId
-  shopId String @db.ObjectId
-  shop shops @relation(fields: [shopId], references: [id])
-  total Float
+  userId String @db.ObjectId
+  status OrderStatus @default(PENDING)
+  currency String @default("usd")
+  subtotalCents Int
+  discountCents Int
+  totalCents Int
+  itemCount Int
+  couponCode String?
+  shippingAddress ShippingAddress
+  // The client's Idempotency-Key: a retried checkout finds this order
+  // instead of creating a second one (unique per user).
+  idempotencyKey String
+  // Unpaid orders are cancelled after this time and their stock released.
+  expiresAt DateTime
+  paidAt DateTime?
+  cancelledAt DateTime?
+  history StatusChange[]
+  shopOrders shop_orders[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([userId, idempotencyKey])
+}
+
+model shop_orders {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId String @db.ObjectId
+  order orders @relation(fields: [orderId], references: [id])
+  shopId String @db.ObjectId
+  shop shops @relation(fields: [shopId], references: [id])
+  // Copied from the order so a customer's or shop's orders are one query.
+  userId String @db.ObjectId
+  status OrderStatus @default(PENDING)
+  items OrderItem[]
+  subtotalCents Int
+  discountCents Int
+  totalCents Int
+  history StatusChange[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Transactional outbox: events are written in the same transaction as the
+// change they describe, then published to Kafka by a relay. An event is
+// never lost (it commits with the change) and never invented (it is not
+// written if the change rolls back).
+model outbox_events {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  topic String
+  // Kafka message key: events with the same key keep their order.
+  key String
+  type String
+  payload Json
+  // "pending" until the relay has published it, then "published".
+  status String @default("pending")
+  attempts Int @default(0)
+  createdAt DateTime @default(now())
+  publishedAt DateTime?
 }
 
 model sellers {

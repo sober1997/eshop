@@ -79,12 +79,13 @@ export const listShops = asyncHandler(async (req: Request, res: Response) => {
   res.json(paginated(shops, { page, limit, total }));
 });
 
-// GET /shops/top: the ten shops with the highest order revenue.
+// GET /shops/top: the ten shops with the highest revenue from paid orders.
 export const topShops = asyncHandler(async (_req: Request, res: Response) => {
-  const revenue = await prisma.orders.groupBy({
+  const revenue = await prisma.shop_orders.groupBy({
     by: ['shopId'],
-    _sum: { total: true },
-    orderBy: { _sum: { total: 'desc' } },
+    where: { status: { in: ['PAID', 'SHIPPED', 'DELIVERED'] } },
+    _sum: { totalCents: true },
+    orderBy: { _sum: { totalCents: 'desc' } },
     take: 10,
   });
   const shops = await prisma.shops.findMany({
@@ -96,7 +97,7 @@ export const topShops = asyncHandler(async (_req: Request, res: Response) => {
     .filter((row) => byId.has(row.shopId))
     .map((row) => ({
       ...byId.get(row.shopId),
-      totalSales: row._sum.total ?? 0,
+      totalSalesCents: row._sum?.totalCents ?? 0,
     }));
   res.json({ data });
 });
