@@ -4,8 +4,6 @@
   "license": "MIT",
   "scripts": {
     "dev": "set \"NX_PLUGIN_NO_TIMEOUTS=true\"&& npx nx run-many --target=serve --all",
-    "auth-docs": "node apps/auth-service/src/swagger.js",
-    "product-docs": "node apps/product-service/src/swagger.js",
     "user-ui": "set \"NX_PLUGIN_NO_TIMEOUTS=true\"&& npx nx run user-ui:dev",
     "seller-ui": "npx nx run-many --target=dev -all --projects=seller-ui",
     "postinstall": "prisma generate",
@@ -59,7 +57,6 @@
     "sanitize-html": "^2.18.2",
     "stripe": "^22.5.0",
     "styled-components": "^6.5.3",
-    "swagger-autogen": "^2.23.7",
     "swagger-ui-express": "^5.0.1",
     "ua-parser-js": "^2.0.10",
     "zod": "^4.6.7",

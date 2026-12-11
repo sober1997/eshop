@@ -10,6 +10,7 @@ import {
   finishServiceApp,
   startServer,
 } from '@packages/libs/service/app';
+import { serveGatewayDocs } from './docs';
 import { rateLimit } from './rate-limit';
 import { resolveUpstream, type Upstream } from './routes';
 
@@ -35,6 +36,12 @@ const { app, logger } = createServiceApp({
   // them and enforces its own size limit.
   parseBody: false,
 });
+
+serveGatewayDocs(
+  app,
+  { auth: config.AUTH_SERVICE_URL, product: config.PRODUCT_SERVICE_URL },
+  logger
+);
 
 app.use(
   rateLimit({

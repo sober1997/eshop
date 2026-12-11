@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import swaggerUi from 'swagger-ui-express';
 import {
   httpEnv,
   jwtEnv,
@@ -15,11 +14,10 @@ import {
   startServer,
 } from '@packages/libs/service/app';
 import { cacheRequests } from '@packages/libs/redis/cache';
-import router from './routes';
+import { api, router } from './routes';
+import { buildOpenApi, serveDocs } from '@packages/libs/service/api';
 import { scheduleCleanup } from './jobs/cleanup.job';
 import { storages } from './services/storage';
-
-const swaggerDocument = require('./swagger-output.json');
 
 const config = loadEnv({
   ...httpEnv,
@@ -44,10 +42,23 @@ app.get('/', (_req, res) => {
   res.send({ message: 'Hello Product API' });
 });
 
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
-app.get('/docs-json', (_req, res) => {
-  res.json(swaggerDocument);
-});
+serveDocs(
+  app,
+  buildOpenApi(api, {
+    title: 'eshop catalog API',
+    version: '1.0.0',
+    description: 'Products, categories, shops, images and discount codes.',
+    basePath: '/api/v1',
+    tags: [
+    { name: 'Catalog', description: 'Public product listing, search and details' },
+    { name: 'Products', description: 'Creating and changing products' },
+    { name: 'Images', description: 'Product image uploads' },
+    { name: 'Shops' },
+    { name: 'Seller', description: "The signed-in seller's own data" },
+    { name: 'Admin' },
+  ],
+  })
+);
 
 app.use('/api/v1', router);
 

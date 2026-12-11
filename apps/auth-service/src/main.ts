@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import swaggerUi from 'swagger-ui-express';
 import {
   httpEnv,
   jwtEnv,
@@ -14,9 +13,8 @@ import {
   finishServiceApp,
   startServer,
 } from '@packages/libs/service/app';
-import router from './routes/auth.router';
-
-const swaggerDocument = require('./swagger-output.json');
+import { api, router } from './routes/auth.router';
+import { buildOpenApi, serveDocs } from '@packages/libs/service/api';
 
 const config = loadEnv({
   ...httpEnv,
@@ -39,10 +37,20 @@ app.get('/', (_req, res) => {
   res.send({ message: 'Hello API' });
 });
 
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
-app.get('/docs-json', (_req, res) => {
-  res.json(swaggerDocument);
-});
+serveDocs(
+  app,
+  buildOpenApi(api, {
+    title: 'eshop auth API',
+    version: '1.0.0',
+    description: 'Accounts, sessions and passwords for customers, admins and sellers.',
+    basePath: '/api/v1',
+    tags: [
+    { name: 'Auth', description: 'Registration, sign-in and sessions' },
+    { name: 'Password', description: 'Forgotten and first passwords' },
+    { name: 'Account', description: 'The signed-in account' },
+  ],
+  })
+);
 
 app.use('/api/v1', router);
 
