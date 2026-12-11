@@ -82,6 +82,7 @@
     "@swc/core": "~1.15.5",
     "@swc/helpers": "~0.5.18",
     "@swc/jest": "~0.2.38",
+    "@testcontainers/mongodb": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
