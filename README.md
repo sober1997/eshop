@@ -50,8 +50,9 @@ database, back up production data, then run `npm run db:migrate`
 Do not run `npx prisma db push` against a migrated database: it drops the
 indexes Prisma cannot declare, including the product search index.
 
-`npm run db:seed` adds a reproducible demo catalog (20 shops, 2,000
-products; `-- --reset` removes it). `npm run db:explain` checks with
+`npm run db:seed` adds a reproducible demo catalog and order history
+(20 shops, 2,000 products, 200 customers, 3,000 orders; `-- --reset`
+removes it). `npm run db:explain` checks with
 `explain()` that each hot query uses its index; CI runs both against a
 fresh database.
 

@@ -18,8 +18,11 @@ if (!url) {
 }
 
 const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
 let someShop;
+let someCustomer;
+let someOrder;
 const buildChecks = () => [
   {
     name: 'Storefront, newest first',
@@ -110,6 +113,70 @@ const buildChecks = () => [
     filter: { shopId: someShop, productId: null },
     index: 'images_by_shop',
   },
+  {
+    name: "A customer's order history",
+    collection: 'orders',
+    filter: { userId: someCustomer },
+    sort: { createdAt: -1, _id: -1 },
+    index: 'orders_by_user',
+  },
+  {
+    name: 'Admin: orders in one status',
+    collection: 'orders',
+    filter: { status: 'PAID' },
+    sort: { createdAt: -1, _id: -1 },
+    index: 'orders_by_status',
+  },
+  {
+    name: 'Admin: all orders, newest first',
+    collection: 'orders',
+    filter: {},
+    sort: { createdAt: -1, _id: -1 },
+    index: 'orders_newest',
+  },
+  {
+    name: 'Expiry job: unpaid orders past their deadline',
+    collection: 'orders',
+    filter: { status: 'PENDING', expiresAt: { $lte: new Date() } },
+    sort: { expiresAt: 1 },
+    index: 'orders_expiring',
+  },
+  {
+    name: 'The shop orders of one order',
+    collection: 'shop_orders',
+    filter: { orderId: someOrder },
+    index: 'shop_orders_by_order',
+  },
+  {
+    name: "A seller's orders",
+    collection: 'shop_orders',
+    filter: { shopId: someShop },
+    sort: { createdAt: -1, _id: -1 },
+    index: 'shop_orders_by_shop',
+  },
+  {
+    name: "A seller's orders in one status",
+    collection: 'shop_orders',
+    filter: { shopId: someShop, status: 'SHIPPED' },
+    sort: { createdAt: -1, _id: -1 },
+    index: 'shop_orders_by_shop_status',
+  },
+  {
+    // The $match of the admin sales-by-category report.
+    name: 'Sales report: sold shop orders in a date range',
+    collection: 'shop_orders',
+    filter: { status: { $in: ['PAID', 'SHIPPED', 'DELIVERED'] }, createdAt: { $gte: monthAgo } },
+    index: 'shop_orders_by_status_date',
+    // The report groups everything it matches, so order does not matter.
+    allowSort: true,
+  },
+  {
+    name: 'Outbox relay: oldest unpublished events',
+    collection: 'outbox_events',
+    filter: { status: 'pending' },
+    sort: { createdAt: 1 },
+    index: 'outbox_pending',
+  },
 ];
 
 // Walks the winning plan tree and collects its stages.
@@ -132,6 +199,12 @@ try {
     .aggregate([{ $sortByCount: '$shopId' }, { $limit: 1 }])
     .toArray();
   someShop = busiest?._id ?? new ObjectId();
+  const [loyal] = await db
+    .collection('orders')
+    .aggregate([{ $sortByCount: '$userId' }, { $limit: 1 }])
+    .toArray();
+  someCustomer = loyal?._id ?? new ObjectId();
+  someOrder = (await db.collection('orders').findOne({}, { projection: { _id: 1 } }))?._id ?? new ObjectId();
 
   for (const check of buildChecks()) {
     let cursor = db.collection(check.collection).find(check.filter).limit(20);

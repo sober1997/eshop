@@ -1,13 +1,19 @@
-// Seeds a reproducible demo catalog: sellers, their shops and products.
-// The same arguments always produce the same data (seeded random numbers),
-// so benchmarks and index checks run against identical datasets.
+// Seeds a reproducible demo catalog: sellers, their shops and products,
+// plus customers with an order history. The same arguments always produce
+// the same data (seeded random numbers), so benchmarks and index checks run
+// against identical datasets.
 //
-//   npm run db:seed                       20 shops, 2,000 products
-//   npm run db:seed -- --shops 50 --products 20000
-//   npm run db:seed -- --reset            remove the seeded data only
+//   npm run db:seed                 20 shops, 2,000 products, 3,000 orders
+//   npm run db:seed -- --shops 50 --products 20000 --customers 1000 --orders 50000
+//   npm run db:seed -- --reset      remove the seeded data only
 //
 // Seeded documents are marked (emails @seed.eshop.test, slugs seed-...) so
-// --reset never touches real data. Seeded sellers cannot sign in.
+// --reset never touches real data. Seeded sellers and customers cannot
+// sign in.
+//
+// Orders are history, written directly: they do not reserve stock and
+// none is left PENDING, so the expiry job never "releases" stock that was
+// never taken.
 import { MongoClient, ObjectId } from 'mongodb';
 
 const args = process.argv.slice(2);
@@ -17,6 +23,8 @@ const option = (name, fallback) => {
 };
 const SHOPS = option('shops', 20);
 const PRODUCTS = option('products', 2000);
+const CUSTOMERS = option('customers', 200);
+const ORDERS = option('orders', 3000);
 const RESET_ONLY = args.includes('--reset');
 
 const url = process.env.DATABASE_URL;
@@ -76,10 +84,22 @@ try {
   const shopIds = (
     await db.collection('shops').find({ sellerId: { $in: sellerIds } }, { projection: { _id: 1 } }).toArray()
   ).map((s) => s._id);
+  const customerIds = (
+    await db.collection('users').find({ email: /@seed\.eshop\.test$/ }, { projection: { _id: 1 } }).toArray()
+  ).map((u) => u._id);
+  const orderIds = (
+    await db.collection('orders').find({ userId: { $in: customerIds } }, { projection: { _id: 1 } }).toArray()
+  ).map((o) => o._id);
+  await db.collection('shop_orders').deleteMany({ orderId: { $in: orderIds } });
+  await db.collection('orders').deleteMany({ _id: { $in: orderIds } });
+  await db.collection('users').deleteMany({ _id: { $in: customerIds } });
   const removed = await db.collection('products').deleteMany({ slug: /^seed-/ });
   await db.collection('shops').deleteMany({ _id: { $in: shopIds } });
   await db.collection('sellers').deleteMany({ _id: { $in: sellerIds } });
-  console.log(`removed ${removed.deletedCount} seeded products, ${shopIds.length} shops`);
+  console.log(
+    `removed ${removed.deletedCount} seeded products, ${shopIds.length} shops, ` +
+      `${customerIds.length} customers, ${orderIds.length} orders`
+  );
   if (RESET_ONLY) process.exit(0);
 
   const now = Date.now();
@@ -165,6 +185,123 @@ try {
     await db.collection('products').insertMany(products.slice(i, i + 1000), { ordered: false });
   }
   console.log(`seeded ${SHOPS} shops and ${PRODUCTS} products`);
+
+  const customers = [];
+  for (let i = 0; i < CUSTOMERS; i++) {
+    const createdAt = new Date(now - between(30, 365) * 86400000);
+    customers.push({
+      _id: new ObjectId(),
+      name: `Seed Customer ${i + 1}`,
+      email: `customer${i + 1}@seed.eshop.test`,
+      // Not a bcrypt hash: seeded customers cannot sign in either.
+      password: '!',
+      role: 'customer',
+      following: [],
+      createdAt,
+      updatedAt: createdAt,
+    });
+  }
+  if (customers.length) await db.collection('users').insertMany(customers);
+
+  const live = products.filter((p) => !p.isDeleted);
+  const minutes = (date, n) => new Date(date.getTime() + n * 60000);
+  // Most history is delivered; a share is in flight or was cancelled.
+  const finalStatus = () => {
+    const r = random();
+    if (r < 0.55) return 'DELIVERED';
+    if (r < 0.7) return 'SHIPPED';
+    if (r < 0.85) return 'PAID';
+    return 'CANCELLED';
+  };
+  const orders = [];
+  const shopOrders = [];
+  for (let i = 0; i < ORDERS && customers.length && live.length; i++) {
+    const customer = pick(customers);
+    const createdAt = new Date(now - between(0, 120) * 86400000);
+    const status = finalStatus();
+    const history = [{ status: 'PENDING', at: createdAt, by: 'customer' }];
+    if (status === 'CANCELLED') {
+      history.push({ status: 'CANCELLED', at: minutes(createdAt, 30), by: 'system', reason: 'payment timeout' });
+    } else {
+      history.push({ status: 'PAID', at: minutes(createdAt, 2), by: 'system' });
+      if (status !== 'PAID') history.push({ status: 'SHIPPED', at: minutes(createdAt, 1440), by: 'seller' });
+      if (status === 'DELIVERED') history.push({ status: 'DELIVERED', at: minutes(createdAt, 4320), by: 'seller' });
+    }
+    const updatedAt = history[history.length - 1].at;
+
+    // 1-4 lines, grouped into one shop order per vendor.
+    const byShop = new Map();
+    const lines = 1 + Math.floor(random() ** 2 * 4);
+    for (let j = 0; j < lines; j++) {
+      const product = pick(live);
+      const quantity = 1 + Math.floor(random() ** 3 * 3);
+      const unitPriceCents = Math.round(product.sale_price * 100);
+      const key = String(product.shopId);
+      if (!byShop.has(key)) byShop.set(key, { shopId: product.shopId, items: [] });
+      byShop.get(key).items.push({
+        productId: product._id,
+        title: product.title,
+        slug: product.slug,
+        category: product.category,
+        unitPriceCents,
+        quantity,
+        discountCents: 0,
+        totalCents: unitPriceCents * quantity,
+      });
+    }
+
+    const orderId = new ObjectId();
+    let totalCents = 0;
+    let itemCount = 0;
+    for (const { shopId, items } of byShop.values()) {
+      const total = items.reduce((sum, item) => sum + item.totalCents, 0);
+      totalCents += total;
+      itemCount += items.reduce((sum, item) => sum + item.quantity, 0);
+      shopOrders.push({
+        orderId,
+        shopId,
+        userId: customer._id,
+        status,
+        items,
+        subtotalCents: total,
+        discountCents: 0,
+        totalCents: total,
+        history,
+        createdAt,
+        updatedAt,
+      });
+    }
+    orders.push({
+      _id: orderId,
+      userId: customer._id,
+      status,
+      currency: 'usd',
+      subtotalCents: totalCents,
+      discountCents: 0,
+      totalCents,
+      itemCount,
+      shippingAddress: {
+        name: customer.name,
+        line1: `${1 + Math.floor(random() * 999)} Seed Avenue`,
+        city: 'Springfield',
+        postalCode: '12345',
+        country: 'US',
+      },
+      idempotencyKey: `seed-order-${i + 1}`,
+      expiresAt: minutes(createdAt, 30),
+      ...(status === 'CANCELLED' ? { cancelledAt: updatedAt } : { paidAt: history[1].at }),
+      history,
+      createdAt,
+      updatedAt,
+    });
+  }
+  for (let i = 0; i < orders.length; i += 1000) {
+    await db.collection('orders').insertMany(orders.slice(i, i + 1000), { ordered: false });
+  }
+  for (let i = 0; i < shopOrders.length; i += 1000) {
+    await db.collection('shop_orders').insertMany(shopOrders.slice(i, i + 1000), { ordered: false });
+  }
+  console.log(`seeded ${customers.length} customers, ${orders.length} orders (${shopOrders.length} shop orders)`);
 } finally {
   await client.close();
 }
