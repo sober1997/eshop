@@ -16,7 +16,5 @@ module.exports = {
   },
   moduleFileExtensions: ['ts', 'js'],
   // Integration tests (*.int.spec.ts) need Docker; see jest.int.config.js.
-  testPathIgnorePatterns: ['/node_modules/', '\\.int\\.spec\\.ts
-};
-],
+  testPathIgnorePatterns: ['/node_modules/', '\\.int\\.spec\\.ts$'],
 };
