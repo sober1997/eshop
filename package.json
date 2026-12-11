@@ -13,7 +13,10 @@
     "test": "nx run-many -t test --projects=shared,auth-service",
     "build:services": "nx run-many -t build --projects=auth-service,@eshop/product-service,@eshop/api-gateway,kafka-service",
     "infra:up": "docker compose up -d",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "db:migrate": "migrate-mongo up",
+    "db:migrate:status": "migrate-mongo status",
+    "db:migrate:down": "migrate-mongo down"
   },
   "private": true,
   "dependencies": {
@@ -35,6 +38,7 @@
     "jsonwebtoken": "^9.0.3",
     "kafkajs": "^2.2.4",
     "lucide-react": "^1.20.0",
+    "mongodb": "^7.10.0",
     "next": "~16.0.1",
     "node-cron": "^4.6.0",
     "nodemailer": "^8.0.8",
@@ -95,6 +99,7 @@
     "jest": "^30.0.2",
     "jest-environment-node": "^30.0.2",
     "jest-util": "^30.0.2",
+    "migrate-mongo": "^14.0.7",
     "nx": "22.1.3",
     "pino-pretty": "^13.2.0",
     "postcss": "8.4.38",

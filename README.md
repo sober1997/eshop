@@ -38,10 +38,17 @@ Google credentials are verified by the auth service before a user session is
 created. No Google client secret is required for this ID-token sign-in flow.
 The `users.googleId` field stores Google's stable account ID, and `/set-password`
 lets passwordless users verify their email with an OTP before setting an Eshop
-password. To apply the added optional field and unique index to MongoDB, first
-confirm `DATABASE_URL` points to the intended development database, then run
-`npx prisma db push`. Back up production data before applying schema changes
-there.
+password.
+
+## Database migrations
+
+Indexes, validators and data backfills are versioned migrations in
+`migrations/` (migrate-mongo). Confirm `DATABASE_URL` points to the intended
+database, back up production data, then run `npm run db:migrate`
+(`npm run db:migrate:status` shows what has been applied).
+
+Do not run `npx prisma db push` against a migrated database: it drops the
+indexes Prisma cannot declare, including the product search index.
 
 ## Kafka TLS
 

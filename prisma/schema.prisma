@@ -1,3 +1,8 @@
+// Indexes and validators are created by migrate-mongo (migrations/), not
+// by `prisma db push`: Prisma cannot express text or partial indexes, and
+// db push drops indexes it does not know. @unique attributes stay here
+// because the client needs them for findUnique(). Run: npm run db:migrate
+
 generator client {
   provider = "prisma-client"
   binaryTargets = ["native"]
@@ -21,12 +26,19 @@ model images {
   products products? @relation(fields: [productId], references: [id])
 }
 
+// Customers and admins. Sellers (vendors) are a separate collection.
+enum UserRole {
+  customer
+  admin
+}
+
 model users {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   name String
   email String @unique
   googleId String? @unique
   password String?
+  role UserRole @default(customer)
   following String[] @db.ObjectId
   avator images[]
   createdAt DateTime @default(now())
@@ -140,7 +152,7 @@ model products {
   warranty String?
   custom_sepcifications Json?
   custom_properties  Json
-  isDeleted Boolean? @default(false)
+  isDeleted Boolean @default(false)
   cashOnDelivery String?
   discount_codes String[] @db.ObjectId
   status productStatus @default(Active)
