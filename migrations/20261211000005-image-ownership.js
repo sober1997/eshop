@@ -5,6 +5,8 @@
 // Existing images were all uploaded to ImageKit; their upload time is
 // taken from the ObjectId.
 
+const { listIndexes } = require('./lib/indexes');
+
 const indexes = [
   // DELETE /images/:id and product saves look up a shop's own uploads.
   { key: { shopId: 1, productId: 1 }, name: 'images_by_shop' },
@@ -31,7 +33,7 @@ module.exports = {
   async down(db) {
     const images = db.collection('images');
     for (const { name } of indexes) {
-      const exists = (await images.indexes()).some((i) => i.name === name);
+      const exists = (await listIndexes(images)).some((i) => i.name === name);
       if (exists) await images.dropIndex(name);
     }
     await images.updateMany({}, { $unset: { storage: '', createdAt: '', kind: '' } });

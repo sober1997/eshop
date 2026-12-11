@@ -10,6 +10,8 @@
 // the Sort key, then Range filters, so a single index can serve
 // filter + sort + pagination without an in-memory sort.
 
+const { listIndexes } = require('./lib/indexes');
+
 const indexes = {
   users: [
     { key: { email: 1 }, name: 'users_email_key', unique: true },
@@ -101,7 +103,7 @@ const sameOptions = (existing, wanted) =>
 // Creates the index, replacing an existing one with the same name but
 // different options (e.g. the old non-partial googleId index).
 const ensureIndex = async (collection, { key, name, ...options }) => {
-  const existing = (await collection.indexes()).find((i) => i.name === name);
+  const existing = (await listIndexes(collection)).find((i) => i.name === name);
   if (existing) {
     // A text index's key is stored in an internal form (_fts/_ftsx), so it
     // is matched by name only.
@@ -113,7 +115,7 @@ const ensureIndex = async (collection, { key, name, ...options }) => {
 };
 
 const dropIfExists = async (collection, name) => {
-  const exists = (await collection.indexes()).some((i) => i.name === name);
+  const exists = (await listIndexes(collection)).some((i) => i.name === name);
   if (exists) await collection.dropIndex(name);
 };
 

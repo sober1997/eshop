@@ -8,6 +8,8 @@
 // It also seeds the category tree, which the API gateway used to create
 // on startup. Seeding data is a migration's job, not a gateway's.
 
+const { listIndexes } = require('./lib/indexes');
+
 const replaced = [
   {
     name: 'products_catalog_newest',
@@ -50,7 +52,7 @@ const defaultCategories = {
 };
 
 const recreate = async (collection, name, key) => {
-  const exists = (await collection.indexes()).some((i) => i.name === name);
+  const exists = (await listIndexes(collection)).some((i) => i.name === name);
   if (exists) await collection.dropIndex(name);
   await collection.createIndex(key, { name });
 };
@@ -70,7 +72,7 @@ module.exports = {
   async down(db) {
     const products = db.collection('products');
     for (const { name } of added) {
-      const exists = (await products.indexes()).some((i) => i.name === name);
+      const exists = (await listIndexes(products)).some((i) => i.name === name);
       if (exists) await products.dropIndex(name);
     }
     for (const { name, old } of replaced) await recreate(products, name, old);

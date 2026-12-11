@@ -24,12 +24,19 @@ const productSchema = {
 
 module.exports = {
   async up(db) {
-    await db.command({
-      collMod: 'products',
+    const options = {
       validator: { $jsonSchema: productSchema },
       validationLevel: 'moderate',
       validationAction: 'error',
-    });
+    };
+    // collMod needs an existing collection; on an empty database, create
+    // it with the validator instead.
+    const exists = await db.listCollections({ name: 'products' }).hasNext();
+    if (exists) {
+      await db.command({ collMod: 'products', ...options });
+    } else {
+      await db.createCollection('products', options);
+    }
   },
 
   async down(db) {
