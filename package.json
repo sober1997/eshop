@@ -7,7 +7,13 @@
     "auth-docs": "node apps/auth-service/src/swagger.js",
     "product-docs": "node apps/product-service/src/swagger.js",
     "user-ui": "set \"NX_PLUGIN_NO_TIMEOUTS=true\"&& npx nx run user-ui:dev",
-    "seller-ui": "npx nx run-many --target=dev -all --projects=seller-ui"
+    "seller-ui": "npx nx run-many --target=dev -all --projects=seller-ui",
+    "postinstall": "prisma generate",
+    "typecheck": "node scripts/typecheck.mjs",
+    "test": "nx run-many -t test --projects=shared,auth-service",
+    "build:services": "nx run-many -t build --projects=auth-service,@eshop/product-service,@eshop/api-gateway,kafka-service",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
   },
   "private": true,
   "dependencies": {

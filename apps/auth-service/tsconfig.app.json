@@ -14,6 +14,7 @@
     "src/**/*.json"
   ],
   "exclude": [
+    "../../packages/**/*.spec.ts",
     "out-tsc",
     "dist",
     "jest.config.ts",

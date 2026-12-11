@@ -39,6 +39,7 @@
     "../../packages/**/*.js"
   ],
   "exclude": [
+    "../../packages/**/*.spec.ts",
     "out-tsc",
     "dist",
     "node_modules",
