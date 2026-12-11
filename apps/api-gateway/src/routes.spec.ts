@@ -12,6 +12,10 @@ describe('resolveUpstream', () => {
     ['/api/v1/sellers/me/shop', 'auth'],
     ['/api/v1/auth/refresh', 'auth'],
     ['/api/v1/users/me', 'auth'],
+    ['/api/v1/cart/items/abc', 'order'],
+    ['/api/v1/orders', 'order'],
+    ['/api/v1/sellers/me/orders/abc', 'order'],
+    ['/api/v1/admin/reports/sales-by-category', 'order'],
   ])('routes %s to %s', (path, upstream) => {
     expect(resolveUpstream(path)).toBe(upstream);
   });

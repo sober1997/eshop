@@ -20,6 +20,7 @@ const config = loadEnv({
   PORT: z.coerce.number().int().default(8080),
   AUTH_SERVICE_URL: z.string().url().default('http://localhost:6001'),
   PRODUCT_SERVICE_URL: z.string().url().default('http://localhost:6003'),
+  ORDER_SERVICE_URL: z.string().url().default('http://localhost:6005'),
   // Requests per client IP per window, across all gateway replicas.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
@@ -39,7 +40,11 @@ const { app, logger } = createServiceApp({
 
 serveGatewayDocs(
   app,
-  { auth: config.AUTH_SERVICE_URL, product: config.PRODUCT_SERVICE_URL },
+  {
+    auth: config.AUTH_SERVICE_URL,
+    product: config.PRODUCT_SERVICE_URL,
+    order: config.ORDER_SERVICE_URL,
+  },
   logger
 );
 
@@ -88,6 +93,7 @@ const forwardTo = (target: string) =>
 const upstreams: Record<Upstream, ReturnType<typeof forwardTo>> = {
   auth: forwardTo(config.AUTH_SERVICE_URL),
   product: forwardTo(config.PRODUCT_SERVICE_URL),
+  order: forwardTo(config.ORDER_SERVICE_URL),
 };
 
 // Paths no service owns fall through to the standard 404.
