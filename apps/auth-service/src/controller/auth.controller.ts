@@ -30,23 +30,32 @@ const GOOGLE_PASSWORD_SETUP_TTL_SECONDS = 10 * 60;
 const googlePasswordSetupKey = (token: string) =>
   `google-password-setup:${createHash("sha256").update(token).digest("hex")}`;
 
-const setUserSession = (res: Response, userId: string) => {
-  res.clearCookie("seller_access_token");
-  res.clearCookie("seller_refresh_token");
+// Issue an access/refresh token pair as httpOnly cookies. Users and sellers
+// use different cookie names, and starting one kind of session clears the
+// other so a browser never holds both roles at once.
+const setSession = (
+  res: Response,
+  accountId: string,
+  role: "user" | "seller",
+) => {
+  const prefix = role === "seller" ? "seller_" : "";
+  const otherPrefix = role === "seller" ? "" : "seller_";
+  res.clearCookie(`${otherPrefix}access_token`);
+  res.clearCookie(`${otherPrefix}refresh_token`);
 
   const accessToken = jwt.sign(
-    { id: userId, role: "user" },
+    { id: accountId, role },
     process.env.ACCESS_TOKEN_SECRET as string,
     { expiresIn: "15m" },
   );
   const refreshToken = jwt.sign(
-    { id: userId, role: "user" },
+    { id: accountId, role },
     process.env.REFRESH_TOKEN_SECRET as string,
     { expiresIn: "7d" },
   );
 
-  setCookie(res, "access_token", accessToken);
-  setCookie(res, "refresh_token", refreshToken);
+  setCookie(res, `${prefix}access_token`, accessToken);
+  setCookie(res, `${prefix}refresh_token`, refreshToken);
 };
 
 export const userRegistration = async (
@@ -136,7 +145,7 @@ export const loginUser = async (
       return next(new AuthError("Invalid email or password"));
     }
 
-    setUserSession(res, existingUser.id);
+    setSession(res, existingUser.id, "user");
     res.status(200).json({
       success: true,
       message: "Login successful",
@@ -229,7 +238,7 @@ export const loginWithGoogle = async (
       }
     }
 
-    setUserSession(res, user.id);
+    setSession(res, user.id, "user");
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -581,9 +590,14 @@ export const verifySeller = async (
       },
     });
 
-    res
-      .status(201)
-      .json({ seller, message: "Seller registered successfully!" });
+    // Sign the new seller in, so the next onboarding steps (shop creation,
+    // Stripe onboarding) are authenticated instead of trusting an id sent
+    // in the request body.
+    setSession(res, seller.id, "seller");
+    res.status(201).json({
+      seller: { id: seller.id, name: seller.name, email: seller.email },
+      message: "Seller registered successfully!",
+    });
   } catch (error) {
     next(error);
   }
@@ -591,23 +605,18 @@ export const verifySeller = async (
 
 // creat a new shop
 export const createShop = async (
-  req: Request,
+  req: any,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const { name, bio, address, opening_hours, website, category, sellerId } =
-      req.body;
-    if (
-      !name ||
-      !bio ||
-      !address ||
-      !opening_hours ||
-      !website ||
-      !category ||
-      !sellerId
-    ) {
+    const { name, bio, address, opening_hours, website, category } = req.body;
+    const sellerId: string = req.seller.id;
+    if (!name || !bio || !address || !opening_hours || !website || !category) {
       return next(new ValidationError("All fields are required!"));
+    }
+    if (req.seller.shop) {
+      return next(new ValidationError("This seller already has a shop"));
     }
 
     const shopData: any = {
@@ -638,44 +647,36 @@ export const createShop = async (
 
 // create stripe connect account link
 export const createStripeConnectLink = async (
-  req: Request,
+  req: any,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const { sellerId } = req.body;
-    if (!sellerId) return next(new ValidationError("Seller ID is required!"));
+    const seller = req.seller;
 
-    const seller = await prisma.sellers.findUnique({
-      where: {
-        id: sellerId,
-      },
-    });
-    if (!seller) {
-      return next(new ValidationError("Seller is not available with this id!"));
+    // Reuse the connected account if onboarding was started before, so a
+    // retry does not leave orphaned Stripe accounts behind.
+    let stripeAccountId: string | null = seller.stripeId ?? null;
+    if (!stripeAccountId) {
+      const account = await stripe.accounts.create({
+        type: "express",
+        email: seller.email,
+        country: "CA",
+        capabilities: {
+          card_payments: { requested: true },
+          transfers: { requested: true },
+        },
+      });
+      stripeAccountId = account.id;
+
+      await prisma.sellers.update({
+        where: { id: seller.id },
+        data: { stripeId: stripeAccountId },
+      });
     }
 
-    const account = await stripe.account.create({
-      type: "express",
-      email: seller?.email,
-      country: "CA",
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
-      },
-    });
-
-    await prisma.sellers.update({
-      where: {
-        id: sellerId,
-      },
-      data: {
-        stripeId: account.id,
-      },
-    });
-
     const accountLink = await stripe.accountLinks.create({
-      account: account.id,
+      account: stripeAccountId,
       refresh_url: `http://localhost:3000/success`,
       return_url: `http://localhost:3000/success`,
       type: "account_onboarding",
@@ -707,23 +708,7 @@ export const loginSeller = async (
       return next(new ValidationError("Invalid email or password"));
     }
 
-    res.clearCookie("access_token");
-    res.clearCookie("refresh_token");
-    // Generate access and refresh token
-    const accessToken = jwt.sign(
-      { id: seller.id, role: "seller" },
-      process.env.ACCESS_TOKEN_SECRET as string,
-      { expiresIn: "15m" },
-    );
-    const refreshToken = jwt.sign(
-      { id: seller.id, role: "seller" },
-      process.env.REFRESH_TOKEN_SECRET as string,
-      { expiresIn: "7d" },
-    );
-
-    // store the refresh and access token in an http only secure cookie
-    setCookie(res, "seller_access_token", accessToken);
-    setCookie(res, "seller_refresh_token", refreshToken);
+    setSession(res, seller.id, "seller");
     res.status(200).json({
       success: true,
       message: "Login successful",
