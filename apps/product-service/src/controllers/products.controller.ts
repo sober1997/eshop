@@ -121,8 +121,32 @@ const assertOwnDiscountCodes = async (sellerId: string, ids: string[]) => {
   }
 };
 
-const imageRows = (images: CreateProductBody['images']) =>
-  images.map((image) => ({ file_id: image.fileId, url: image.file_url }));
+// Images are uploaded first (POST /images) and attached here. A product
+// may use only its shop's own uploads that are free or already its own.
+const attachableImages = async (
+  shopId: string,
+  ids: string[],
+  productId?: string
+) => {
+  const usable = await prisma.images.count({
+    where: {
+      id: { in: ids },
+      shopId,
+      kind: 'product',
+      OR: [
+        { productId: { isSet: false } },
+        { productId: null },
+        ...(productId ? [{ productId }] : []),
+      ],
+    },
+  });
+  if (usable !== ids.length) {
+    throw new ValidationError('Unknown or unavailable image', [
+      { location: 'body', path: 'images', message: 'Upload the image first' },
+    ]);
+  }
+  return ids.map((id) => ({ id }));
+};
 
 // POST /products
 export const createProduct = asyncHandler(
@@ -135,6 +159,7 @@ export const createProduct = asyncHandler(
     }
 
     await assertOwnDiscountCodes(seller.id, body.discountCodes);
+    const images = await attachableImages(shopId, body.images);
 
     // The unique slug index rejects a duplicate; the error middleware
     // turns that into 409.
@@ -161,7 +186,7 @@ export const createProduct = asyncHandler(
         discount_codes: body.discountCodes,
         status: 'Active',
         shopId,
-        images: { create: imageRows(body.images) },
+        images: { connect: images },
       },
       include: listInclude,
     });
@@ -206,9 +231,12 @@ export const updateProduct = asyncHandler(
     if (body.discountCodes) {
       await assertOwnDiscountCodes(product.Shop.sellerId, body.discountCodes);
     }
+    const images = body.images
+      ? await attachableImages(product.shopId, body.images, product.id)
+      : undefined;
 
     const {
-      images,
+      images: _images,
       cash_on_delivery,
       discountCodes,
       detailed_description,
@@ -228,9 +256,8 @@ export const updateProduct = asyncHandler(
           cashOnDelivery: cash_on_delivery,
         }),
         ...(discountCodes !== undefined && { discount_codes: discountCodes }),
-        ...(images !== undefined && {
-          images: { deleteMany: {}, create: imageRows(images) },
-        }),
+        // Images left out are detached; the cleanup job deletes them.
+        ...(images && { images: { set: images } }),
       },
       include: listInclude,
     });

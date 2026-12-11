@@ -14,10 +14,18 @@ datasource db {
   url = env("DATABASE_URL")
 }
 
+// Uploaded files. A product image is uploaded first (productId unset,
+// shopId set to the uploader's shop) and attached when the product is
+// saved; unattached uploads are removed by the cleanup job.
 model images {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   file_id String
   url String
+  // The storage backend holding the file (s3 or imagekit).
+  storage String @default("imagekit")
+  // "product" for product images; unset for avatars.
+  kind String?
+  createdAt DateTime @default(now())
   userId String? @db.ObjectId
   shopId String? @db.ObjectId
   productId String? @db.ObjectId

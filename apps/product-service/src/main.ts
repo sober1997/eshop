@@ -16,7 +16,8 @@ import {
 } from '@packages/libs/service/app';
 import { cacheRequests } from '@packages/libs/redis/cache';
 import router from './routes';
-import './jobs/product-crone.job'; // starts the expired-product cleanup job
+import { scheduleCleanup } from './jobs/cleanup.job';
+import { storages } from './services/storage';
 
 const swaggerDocument = require('./swagger-output.json');
 
@@ -35,8 +36,6 @@ const { app, logger, registry } = createServiceApp({
     mongodb: () => prisma.$runCommandRaw({ ping: 1 }),
     redis: () => redis.ping(),
   },
-  // Product images are currently uploaded as base64 in a JSON body.
-  jsonLimit: '10mb',
 });
 
 registry.registerMetric(cacheRequests);
@@ -54,9 +53,15 @@ app.use('/api/v1', router);
 
 finishServiceApp(app);
 
+logger.info({ storage: storages.primary.name }, 'image storage configured');
+const cleanup = scheduleCleanup(logger);
+
 startServer(app, {
   port: config.PORT,
   host: config.HOST,
   logger,
-  onShutdown: () => Promise.all([prisma.$disconnect(), redis.quit()]),
+  onShutdown: () => {
+    cleanup.stop();
+    return Promise.all([prisma.$disconnect(), redis.quit()]);
+  },
 });

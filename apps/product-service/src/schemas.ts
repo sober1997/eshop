@@ -78,11 +78,6 @@ const slug = z
 
 const money = z.coerce.number().min(0).max(1_000_000);
 
-const productImage = z.object({
-  fileId: z.string().min(1).max(200),
-  file_url: z.string().url(),
-});
-
 const productFields = {
   title: z.string().trim().min(1).max(200),
   slug,
@@ -114,11 +109,12 @@ const productFields = {
     .max(20)
     .default([]),
   discountCodes: z.array(objectId).max(20).default([]),
-  // The upload form keeps an empty slot (null) for the next image.
+  // Ids returned by POST /images, in display order.
   images: z
-    .array(productImage.nullable())
-    .transform((images) => images.filter((image) => image !== null))
-    .pipe(z.array(productImage).min(1, 'Add at least one image').max(8)),
+    .array(objectId)
+    .min(1, 'Add at least one image')
+    .max(8)
+    .refine((ids) => new Set(ids).size === ids.length, 'Duplicate image'),
 };
 
 const salePriceWithinRegular = (p: {
@@ -184,16 +180,6 @@ export const createDiscountCodeBody = z
     path: ['discountValue'],
     message: 'A percentage discount cannot exceed 100',
   });
-
-export const uploadImageBody = z.object({
-  // A data URL (data:image/png;base64,...) produced by FileReader.
-  file: z
-    .string()
-    .regex(/^data:image\/(png|jpe?g|webp|gif);base64,/, 'Must be an image')
-    .max(7_000_000, 'Images must be at most 5 MB'),
-});
-
-export const imageParams = z.object({ fileId: z.string().min(1).max(200) });
 
 export const shopListQuery = paginationQuery.extend({
   category: csvList.optional(),

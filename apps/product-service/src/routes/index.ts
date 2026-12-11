@@ -65,14 +65,14 @@ router.post(
   '/images',
   isAuthenticated,
   isSeller,
-  validate({ body: schemas.uploadImageBody }),
+  images.receiveImage,
   images.uploadImage
 );
 router.delete(
-  '/images/:fileId',
+  '/images/:id',
   isAuthenticated,
   isSeller,
-  validate({ params: schemas.imageParams }),
+  validate({ params: schemas.idParams }),
   images.deleteImage
 );
 
