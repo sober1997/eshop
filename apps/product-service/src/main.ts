@@ -14,7 +14,7 @@ import {
   finishServiceApp,
   startServer,
 } from '@packages/libs/service/app';
-import router from './routes/product.routes';
+import router from './routes';
 import './jobs/product-crone.job'; // starts the expired-product cleanup job
 
 const swaggerDocument = require('./swagger-output.json');
@@ -47,7 +47,7 @@ app.get('/docs-json', (_req, res) => {
   res.json(swaggerDocument);
 });
 
-app.use('/api', router);
+app.use('/api/v1', router);
 
 finishServiceApp(app);
 
