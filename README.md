@@ -50,6 +50,19 @@ database, back up production data, then run `npm run db:migrate`
 Do not run `npx prisma db push` against a migrated database: it drops the
 indexes Prisma cannot declare, including the product search index.
 
+`npm run db:seed` adds a reproducible demo catalog (20 shops, 2,000
+products; `-- --reset` removes it). `npm run db:explain` checks with
+`explain()` that each hot query uses its index; CI runs both against a
+fresh database.
+
+## API documentation
+
+With the services running, Swagger UI for the whole API is at
+`http://localhost:8080/docs` (the gateway) and the OpenAPI document at
+`/openapi.json`. Each service also serves its own at `/docs`. The
+documents are generated from the route declarations and their zod
+schemas, so they always match the code.
+
 ## Kafka TLS
 
 The Kafka client verifies the broker certificate by default. If your broker
