@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { AppError } from './index';
+import { AppError, ConflictError } from './index';
 
 export type ErrorBody = {
   error: {
@@ -41,6 +41,20 @@ const fromBodyParser = (err: BodyParserError): AppError | undefined => {
   return undefined;
 };
 
+// Prisma reports a unique-index violation as P2002. Two requests can pass
+// an "already exists?" check at the same moment; the unique index is what
+// actually rejects the second one, so answer it with 409 like the check.
+type DatabaseError = Error & { code?: unknown; meta?: { target?: unknown } };
+
+const fromDatabase = (err: DatabaseError): AppError | undefined => {
+  if (err.code === 'P2002') {
+    return new ConflictError('A record with the same unique value exists', {
+      constraint: err.meta?.target,
+    });
+  }
+  return undefined;
+};
+
 export const notFoundHandler = (req: Request, res: Response) => {
   res
     .status(404)
@@ -68,7 +82,10 @@ export const errorMiddleware = (
 ) => {
   const requestId = requestIdOf(req);
   const appError =
-    err instanceof AppError ? err : fromBodyParser(err as BodyParserError);
+    err instanceof AppError
+      ? err
+      : (fromBodyParser(err as BodyParserError) ??
+        fromDatabase(err as DatabaseError));
 
   (res as Response & { err?: Error }).err = err;
 

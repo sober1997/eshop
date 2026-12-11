@@ -25,6 +25,13 @@ const buildApp = (readinessChecks: Record<string, ReadinessCheck> = {}) => {
     throw new Error('connection string with password=hunter2');
   });
   app.post('/echo', (req, res) => res.json(req.body));
+  app.post('/duplicate', () => {
+    // The shape Prisma gives a unique-index violation.
+    throw Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+      meta: { target: 'products_slug_key' },
+    });
+  });
   finishServiceApp(app);
   return app;
 };
@@ -148,6 +155,16 @@ describe('service app', () => {
 
       expect(res.status).toBe(413);
       expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+    });
+
+    it('returns 409 for a unique-index violation', async () => {
+      const res = await request(buildApp()).post('/duplicate');
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatchObject({
+        code: 'CONFLICT',
+        details: { constraint: 'products_slug_key' },
+      });
     });
 
     it('returns a JSON 404 for unknown routes', async () => {
