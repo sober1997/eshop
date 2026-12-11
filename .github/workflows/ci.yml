@@ -39,4 +39,8 @@ jobs:
 
       - run: npm test
 
+      # Real Redis (and later MongoDB/Kafka) via Testcontainers; GitHub's
+      # Ubuntu runners provide the Docker daemon.
+      - run: npm run test:integration
+
       - run: npm run build:services

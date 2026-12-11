@@ -17,7 +17,8 @@
     "db:migrate": "migrate-mongo up",
     "db:migrate:status": "migrate-mongo status",
     "db:migrate:down": "migrate-mongo down",
-    "user:role": "node scripts/set-user-role.mjs"
+    "user:role": "node scripts/set-user-role.mjs",
+    "test:integration": "jest -c packages/jest.int.config.js --runInBand"
   },
   "private": true,
   "dependencies": {
@@ -80,6 +81,7 @@
     "@swc/core": "~1.15.5",
     "@swc/helpers": "~0.5.18",
     "@swc/jest": "~0.2.38",
+    "@testcontainers/redis": "^12.2.2",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/ejs": "^3.1.5",
@@ -108,6 +110,7 @@
     "react-refresh": "^0.10.0",
     "supertest": "^7.3.2",
     "tailwindcss": "3.4.3",
+    "testcontainers": "^12.2.2",
     "ts-jest": "^29.4.0",
     "ts-node": "10.9.1",
     "tslib": "^2.3.0",
