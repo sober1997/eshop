@@ -41,7 +41,7 @@ const issueResetToken = async (userType: 'user' | 'seller') => {
     res as any,
     userType
   );
-  return res.json.mock.calls[0][0].resetToken as string;
+  return res.json.mock.calls[0][0].data.resetToken as string;
 };
 
 describe('password reset tokens', () => {
@@ -57,7 +57,7 @@ describe('password reset tokens', () => {
         res as any,
         'user'
       )
-    ).rejects.toThrow(/Incorrect OTP/);
+    ).rejects.toThrow(/Incorrect code/);
     expect(res.json).not.toHaveBeenCalled();
   });
 

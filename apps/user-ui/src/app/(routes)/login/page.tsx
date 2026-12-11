@@ -30,11 +30,11 @@ const Login = () => {
   const loginMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/login-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/users/login`,
         data,
         { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setServerError(null);
@@ -52,11 +52,11 @@ const Login = () => {
   const googleLoginMutation = useMutation({
     mutationFn: async (credential: string) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-login`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/google`,
         { credential },
         { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setServerError(null);

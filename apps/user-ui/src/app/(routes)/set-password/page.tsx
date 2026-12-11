@@ -44,7 +44,7 @@ const SetPassword = () => {
   const requestOtpMutation = useMutation({
     mutationFn: async (accountEmail: string) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-password/request-otp`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password-setup/request`,
         { email: accountEmail }
       );
       return response.data;
@@ -66,10 +66,10 @@ const SetPassword = () => {
   const verifyOtpMutation = useMutation({
     mutationFn: async () => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-password/verify-otp`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password-setup/verify-otp`,
         { email, otp }
       );
-      return response.data as { resetToken: string };
+      return response.data.data as { resetToken: string };
     },
     onSuccess: (data) => {
       setServerError(null);
@@ -88,7 +88,7 @@ const SetPassword = () => {
         throw new Error('Password setup verification is missing.');
       }
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-password/set`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password-setup`,
         { resetToken, newPassword: password }
       );
       return response.data;

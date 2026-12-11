@@ -40,7 +40,7 @@ const Signup = () => {
   const signupMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/seller-registration`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/sellers/register`,
         data,
       );
       return response.data;
@@ -58,7 +58,7 @@ const Signup = () => {
     mutationFn: async () => {
       if (!sellerData) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-seller`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/sellers/register/verify`,
         {
           ...sellerData,
           otp: otp.join(""),
@@ -99,13 +99,13 @@ const Signup = () => {
   const connectStripe = async () => {
     try {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/create-stripe-link`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/sellers/me/stripe-onboarding-link`,
         {},
         { withCredentials: true },
       );
 
-      if (response.data.url) {
-        window.location.href = response.data.url;
+      if (response.data.data?.url) {
+        window.location.href = response.data.data.url;
       }
     } catch (error) {
       console.error("Stripe Connection Error:", error);

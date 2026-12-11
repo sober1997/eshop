@@ -48,7 +48,7 @@ const ForgotPassword = () => {
   const requestOtpMutation = useMutation({
     mutationFn: async ({ email }: { email: string }) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/forgot-password-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password/forgot`,
         { email },
       );
       return response.data;
@@ -73,10 +73,10 @@ const ForgotPassword = () => {
     mutationFn: async () => {
       if (!userEmail) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-forgot-password-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password/verify-otp`,
         { email: userEmail, otp: otp.join("") },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setResetToken(data?.resetToken ?? null);
@@ -93,7 +93,7 @@ const ForgotPassword = () => {
     mutationFn: async ({ password }: { password: string }) => {
       if (!password) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/reset-password-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password/reset`,
         { resetToken, newPassword: password },
       );
       return response.data;

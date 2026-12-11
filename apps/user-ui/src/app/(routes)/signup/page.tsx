@@ -48,7 +48,7 @@ const Signup = () => {
   const signupMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/seller-registration`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/users/register`,
         data,
       );
       return response.data;
@@ -66,27 +66,30 @@ const Signup = () => {
     mutationFn: async () => {
       if (!userData) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-seller`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/users/register/verify`,
         {
           ...userData,
           otp: otp.join(""),
         },
+        // Verification signs the new customer in (session cookies).
+        { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
-    onSuccess: () => {
-      router.push("/login");
+    onSuccess: (data) => {
+      queryClient.setQueryData(["user"], data.user);
+      router.push("/");
     },
   });
 
   const googleLoginMutation = useMutation({
     mutationFn: async (credential: string) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-login`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/google`,
         { credential },
         { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setGoogleError(null);

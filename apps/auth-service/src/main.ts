@@ -44,7 +44,7 @@ app.get('/docs-json', (_req, res) => {
   res.json(swaggerDocument);
 });
 
-app.use('/api', router);
+app.use('/api/v1', router);
 
 finishServiceApp(app);
 

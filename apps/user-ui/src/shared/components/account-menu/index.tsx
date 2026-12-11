@@ -22,7 +22,7 @@ const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
   const router = useRouter();
 
   const logoutMutation = useMutation({
-    mutationFn: () => axiosInstance.post('/api/logout-user'),
+    mutationFn: () => axiosInstance.post('/api/v1/auth/logout'),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: ['user'] });
       setIsOpen(false);

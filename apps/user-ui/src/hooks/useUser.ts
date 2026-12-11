@@ -4,8 +4,8 @@ import axiosInstance from "../utils/axiosInstance";
 
 // fetch user data from API
 const fetchUser = async () => {
-  const response = await axiosInstance.get("/api/logged-in-user");
-  return response.data.user;
+  const response = await axiosInstance.get("/api/v1/users/me");
+  return response.data.data;
 };
 
 const useUser = () => {
