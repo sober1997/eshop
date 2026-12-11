@@ -3,7 +3,7 @@ const { join, resolve } = require('path');
 
 module.exports = {
   output: {
-    path: join(__dirname, '../../dist/apps/kafka-service'),
+    path: join(__dirname, '../../dist/apps/analytics-service'),
     clean: true,
     ...(process.env.NODE_ENV !== 'production' && {
       devtoolModuleFilenameTemplate: '[absolute-resource-path]',

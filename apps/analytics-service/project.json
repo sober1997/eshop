@@ -1,7 +1,7 @@
 {
-  "name": "kafka-service",
+  "name": "analytics-service",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "apps/kafka-service/src",
+  "sourceRoot": "apps/analytics-service/src",
   "projectType": "application",
   "targets": {
     "prune-lockfile": {
@@ -9,8 +9,8 @@
       "cache": true,
       "executor": "@nx/js:prune-lockfile",
       "outputs": [
-        "{workspaceRoot}/dist/apps/kafka-service/package.json",
-        "{workspaceRoot}/dist/apps/kafka-service/package-lock.json"
+        "{workspaceRoot}/dist/apps/analytics-service/package.json",
+        "{workspaceRoot}/dist/apps/analytics-service/package-lock.json"
       ],
       "options": {
         "buildTarget": "build"
@@ -19,7 +19,7 @@
     "copy-workspace-modules": {
       "dependsOn": ["build"],
       "cache": true,
-      "outputs": ["{workspaceRoot}/dist/apps/kafka-service/workspace_modules"],
+      "outputs": ["{workspaceRoot}/dist/apps/analytics-service/workspace_modules"],
       "executor": "@nx/js:copy-workspace-modules",
       "options": {
         "buildTarget": "build"
@@ -35,15 +35,15 @@
       "defaultConfiguration": "development",
       "dependsOn": ["build"],
       "options": {
-        "buildTarget": "kafka-service:build",
+        "buildTarget": "analytics-service:build",
         "runBuildTargetDependencies": false
       },
       "configurations": {
         "development": {
-          "buildTarget": "kafka-service:build:development"
+          "buildTarget": "analytics-service:build:development"
         },
         "production": {
-          "buildTarget": "kafka-service:build:production"
+          "buildTarget": "analytics-service:build:production"
         }
       }
     }

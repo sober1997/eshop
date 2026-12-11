@@ -112,9 +112,9 @@
     {
       "type": "node",
       "request": "launch",
-      "name": "Debug kafka-service with Nx",
+      "name": "Debug analytics-service with Nx",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["nx", "serve", "kafka-service"],
+      "runtimeArgs": ["nx", "serve", "analytics-service"],
       "env": {
         "NODE_OPTIONS": "--inspect=9235"
       },
@@ -123,7 +123,7 @@
       "skipFiles": ["<node_internals>/**"],
       "sourceMaps": true,
       "outFiles": [
-        "${workspaceFolder}/apps/kafka-service/dist/**/*.(m|c|)js",
+        "${workspaceFolder}/apps/analytics-service/dist/**/*.(m|c|)js",
         "!**/node_modules/**"
       ]
     }

@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "typecheck": "node scripts/typecheck.mjs",
     "test": "nx run-many -t test --projects=shared,auth-service,product-service,order-service,api-gateway",
-    "build:services": "nx run-many -t build --projects=auth-service,@eshop/product-service,@eshop/order-service,@eshop/api-gateway,kafka-service",
+    "build:services": "nx run-many -t build --projects=auth-service,@eshop/product-service,@eshop/order-service,@eshop/api-gateway,analytics-service",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "db:migrate": "migrate-mongo up",

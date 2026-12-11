@@ -33,7 +33,7 @@ consumer.on(consumer.events.CRASH, () => {
 // A consumer has no API, but it still needs health, readiness and metrics
 // endpoints for Kubernetes probes and Prometheus.
 const { app, logger } = createServiceApp({
-  service: 'kafka-service',
+  service: 'analytics-service',
   corsOrigins: [],
   parseBody: false,
   readinessChecks: {
