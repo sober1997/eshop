@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
+import type { Registry } from 'prom-client';
 import { pinoHttp } from 'pino-http';
 import {
   errorMiddleware,
@@ -25,7 +26,7 @@ export type ServiceAppOptions = {
   jsonLimit?: string;
 };
 
-export type ServiceApp = { app: Express; logger: Logger };
+export type ServiceApp = { app: Express; logger: Logger; registry: Registry };
 
 const READINESS_TIMEOUT_MS = 2000;
 
@@ -137,7 +138,7 @@ export const createServiceApp = ({
     res.send(await metrics.registry.metrics());
   });
 
-  return { app, logger };
+  return { app, logger, registry: metrics.registry };
 };
 
 // Adds the 404 and error handlers. Call after all routes are registered.

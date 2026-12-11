@@ -3,17 +3,17 @@ import prisma from '@packages/libs/prisma';
 import { NotFoundError } from '@packages/error-handler';
 import { paginated, skipFor } from '@packages/utils/pagination';
 import { asyncHandler } from '@packages/utils/async-handler';
+import { categoriesCache } from '../services/product-cache';
 
 // GET /categories
 export const getCategories = asyncHandler(async (_req: Request, res: Response) => {
-  const config = await prisma.site_config.findFirst();
-  if (!config) throw new NotFoundError('Categories are not configured');
-  res.json({
-    data: {
-      categories: config.categories,
-      subCategories: config.subCategories,
-    },
-  });
+  const tree = await categoriesCache.getOrLoad('all', () =>
+    prisma.site_config.findFirst({
+      select: { categories: true, subCategories: true },
+    })
+  );
+  if (!tree) throw new NotFoundError('Categories are not configured');
+  res.json({ data: tree });
 });
 
 // PUT /admin/categories: replaces the whole category tree.
@@ -30,6 +30,7 @@ export const replaceCategories = asyncHandler(
           data: { categories, subCategories },
         })
       : await prisma.site_config.create({ data: { categories, subCategories } });
+    await categoriesCache.invalidate('all');
     res.json({
       data: {
         categories: config.categories,

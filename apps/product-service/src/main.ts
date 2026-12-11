@@ -14,6 +14,7 @@ import {
   finishServiceApp,
   startServer,
 } from '@packages/libs/service/app';
+import { cacheRequests } from '@packages/libs/redis/cache';
 import router from './routes';
 import './jobs/product-crone.job'; // starts the expired-product cleanup job
 
@@ -27,7 +28,7 @@ const config = loadEnv({
   PORT: z.coerce.number().int().default(6003),
 });
 
-const { app, logger } = createServiceApp({
+const { app, logger, registry } = createServiceApp({
   service: 'product-service',
   corsOrigins: config.CORS_ORIGINS,
   readinessChecks: {
@@ -37,6 +38,8 @@ const { app, logger } = createServiceApp({
   // Product images are currently uploaded as base64 in a JSON body.
   jsonLimit: '10mb',
 });
+
+registry.registerMetric(cacheRequests);
 
 app.get('/', (_req, res) => {
   res.send({ message: 'Hello Product API' });

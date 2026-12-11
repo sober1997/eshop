@@ -22,6 +22,7 @@ import {
   type CatalogFilter,
 } from '../services/catalog-query';
 import { sanitizeDescription } from '../services/sanitize';
+import { productCache } from '../services/product-cache';
 
 // Deleted products can be restored for this long after a delete; the
 // cleanup job removes them for good afterwards.
@@ -93,15 +94,17 @@ export const listOwnProducts = asyncHandler(
   }
 );
 
-// GET /products/:slug
+// GET /products/:slug, served from Redis when cached (cache-aside).
 export const getProduct = asyncHandler(async (req: Request, res: Response) => {
-  const product = await prisma.products.findUnique({
-    where: { slug: req.params.slug },
-    include: listInclude,
+  const { slug } = req.params;
+  const product = await productCache.getOrLoad(slug, async () => {
+    const found = await prisma.products.findUnique({
+      where: { slug },
+      include: listInclude,
+    });
+    return found && !found.isDeleted ? found : null;
   });
-  if (!product || product.isDeleted) {
-    throw new NotFoundError('Product not found');
-  }
+  if (!product) throw new NotFoundError('Product not found');
   res.json({ data: product });
 });
 
@@ -162,6 +165,8 @@ export const createProduct = asyncHandler(
       },
       include: listInclude,
     });
+    // Drop a cached "not found" for this slug.
+    await productCache.invalidate(product.slug);
 
     res.status(201).location(`/api/v1/products/${product.slug}`);
     res.json({ data: product });
@@ -229,6 +234,8 @@ export const updateProduct = asyncHandler(
       },
       include: listInclude,
     });
+    // The slug may have changed: drop both the old and the new key.
+    await productCache.invalidate(product.slug, updated.slug);
 
     res.json({ data: updated });
   }
@@ -250,6 +257,7 @@ export const deleteProduct = asyncHandler(
       },
       select: { id: true, deletedAt: true },
     });
+    await productCache.invalidate(product.slug);
 
     // deletedAt is when the product will be removed for good.
     res.json({ data: { id: deleted.id, purgeAt: deleted.deletedAt } });
@@ -272,6 +280,7 @@ export const restoreProduct = asyncHandler(
       data: { isDeleted: false, deletedAt: null },
       include: listInclude,
     });
+    await productCache.invalidate(product.slug);
     res.json({ data: restored });
   }
 );
