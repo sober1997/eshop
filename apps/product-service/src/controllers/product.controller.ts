@@ -1,7 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import prisma from '@packages/libs/prisma';
 import {
-  AuthError,
   NotFoundError,
   ValidationError,
 } from '@packages/error-handler';
@@ -238,8 +237,11 @@ export const createProduct = async (
       return next(new ValidationError('Missing required fields'));
     }
 
-    if (!req.seller.id) {
-      return next(new AuthError('Only seller can create products!'));
+    const shopId: string | undefined = req.seller.shop?.id;
+    if (!shopId) {
+      return next(
+        new ValidationError('Create your shop before adding products')
+      );
     }
 
     const slugChecking = await prisma.products.findUnique({
@@ -262,7 +264,7 @@ export const createProduct = async (
         warranty,
         cashOnDelivery: cash_on_delivery,
         slug,
-        shopId: req.seller?.shop?.id!,
+        shopId,
         tags: Array.isArray(tags) ? tags : tags.split(','),
         brand,
         video_url,
