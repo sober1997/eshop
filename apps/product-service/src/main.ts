@@ -2,19 +2,32 @@ import express from "express";
 import cors from "cors";
 import { errorMiddleware } from "@packages/error-handler/error-middleware"; // to import file in other project, we need to add it in include field in tsconfig.app.json
 import cookieParser from "cookie-parser";
+import { z } from "zod";
+import {
+  httpEnv,
+  jwtEnv,
+  loadEnv,
+  mongoEnv,
+  } from "@packages/libs/config";
 import router from "./routes/product.routes";
 import "./jobs/product-crone.job"; // Import the cron job to start it when the server starts
 
 import swaggerUi from "swagger-ui-express";
 const swaggerDocument = require("./swagger-output.json");
-const host = process.env.HOST ?? "localhost";
-const port = process.env.PORT ? Number(process.env.PORT) : 6003;
+const config = loadEnv({
+  ...httpEnv,
+  ...mongoEnv,
+  ...jwtEnv,
+  PORT: z.coerce.number().int().default(6003),
+});
+const host = config.HOST;
+const port = config.PORT;
 
 const app = express();
 
 app.use(
   cors({
-    origin: ["http://localhost:3000"],
+    origin: config.CORS_ORIGINS,
     allowedHeaders: ["Authorization", "Content-Type"],
     credentials: true,
   }),

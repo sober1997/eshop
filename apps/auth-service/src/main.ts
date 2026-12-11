@@ -2,18 +2,33 @@ import express from "express";
 import cors from "cors";
 import { errorMiddleware } from "@packages/error-handler/error-middleware"; // to import file in other project, we need to add it in include field in tsconfig.app.json
 import cookieParser from "cookie-parser";
+import { z } from "zod";
+import {
+  httpEnv,
+  jwtEnv,
+  loadEnv,
+  mongoEnv,
+  redisEnv,
+} from "@packages/libs/config";
 import router from "./routes/auth.router";
 import swaggerUi from "swagger-ui-express";
 
 const swaggerDocument = require("./swagger-output.json");
-const host = process.env.HOST ?? "localhost";
-const port = process.env.PORT ? Number(process.env.PORT) : 6001;
+const config = loadEnv({
+  ...httpEnv,
+  ...mongoEnv,
+  ...jwtEnv,
+  ...redisEnv,
+  PORT: z.coerce.number().int().default(6001),
+});
+const host = config.HOST;
+const port = config.PORT;
 
 const app = express();
 
 app.use(
   cors({
-    origin: ["http://localhost:3000"],
+    origin: config.CORS_ORIGINS,
     allowedHeaders: ["Authorization", "Content-Type"],
     credentials: true,
   }),

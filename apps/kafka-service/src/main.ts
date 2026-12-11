@@ -1,11 +1,11 @@
-import { kafka } from '@packages/utils/kafka';
+import { getKafka } from '@packages/utils/kafka';
 import {
   analyticsActions,
   processAnalyticsEvent,
   type AnalyticsEvent,
 } from './services/analytics.service';
 
-const consumer = kafka.consumer({ groupId: 'user-events-group' });
+const consumer = getKafka().consumer({ groupId: 'user-events-group' });
 
 const eventQueue: AnalyticsEvent[] = [];
 const validActions = new Set<string>(analyticsActions);

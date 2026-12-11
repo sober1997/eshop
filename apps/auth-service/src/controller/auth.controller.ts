@@ -29,6 +29,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-07-29.dahlia",
 });
 const googleClient = new OAuth2Client();
+const sellerUiUrl = process.env.SELLER_UI_URL ?? "http://localhost:3001";
 const GOOGLE_PASSWORD_SETUP_TTL_SECONDS = 10 * 60;
 
 const googlePasswordSetupKey = (token: string) =>
@@ -687,8 +688,8 @@ export const createStripeConnectLink = async (
 
     const accountLink = await stripe.accountLinks.create({
       account: stripeAccountId,
-      refresh_url: `http://localhost:3000/success`,
-      return_url: `http://localhost:3000/success`,
+      refresh_url: `${sellerUiUrl}/success`,
+      return_url: `${sellerUiUrl}/success`,
       type: "account_onboarding",
     });
 
