@@ -7,6 +7,7 @@ const projects = [
   'packages/tsconfig.json',
   'apps/auth-service/tsconfig.app.json',
   'apps/product-service/tsconfig.app.json',
+  'apps/order-service/tsconfig.app.json',
   'apps/api-gateway/tsconfig.app.json',
   'apps/kafka-service/tsconfig.app.json',
 ];

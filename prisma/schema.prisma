@@ -115,6 +115,8 @@ type OrderItem {
   productId String @db.ObjectId
   title String
   slug String
+  // Copied for sales reports by category.
+  category String
   image String?
   unitPriceCents Int
   quantity Int
