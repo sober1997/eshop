@@ -13,6 +13,7 @@ import React, { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "apps/seller-ui/src/utils/api-error";
 
 interface UploadedImage {
   fileId: string;
@@ -38,7 +39,9 @@ const Page = () => {
       await axiosInstance.post("/product/api/create-product", data);
       router.push("/dashboard/all-products");
     } catch (error: any) {
-      toast.error(error?.data?.message);
+      toast.error(
+        getApiErrorMessage(error) ?? 'Failed to create product. Try again!'
+      );
     } finally {
       setLoading(false);
     }

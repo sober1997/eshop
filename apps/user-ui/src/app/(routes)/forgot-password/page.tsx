@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type FormData = {
   email: string;
@@ -61,7 +62,7 @@ const ForgotPassword = () => {
     },
     onError: (error: AxiosError) => {
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         error.message ||
         "Unable to send OTP. Try again!";
       setServerError(errorMessage);
@@ -83,8 +84,7 @@ const ForgotPassword = () => {
       setServerError(null);
     },
     onError: (error: AxiosError) => {
-      const errorMessage = (error.response?.data as { message?: string })
-        ?.message;
+      const errorMessage = getApiErrorMessage(error);
       setServerError(errorMessage || "Invalid OTP. Try again!");
     },
   });
@@ -108,11 +108,8 @@ const ForgotPassword = () => {
       router.push("/login");
     },
     onError: (error: AxiosError) => {
-      console.log("RESET ERROR:", error);
-      console.log("RESPONSE:", error.response?.data);
-
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         "Unable to reset password";
 
       setServerError(errorMessage);

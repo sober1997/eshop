@@ -7,8 +7,8 @@ import toast from "react-hot-toast";
 import { useForm } from "react-hook-form";
 import Input from "packages/components/input";
 import { Controller } from "react-hook-form";
-import { AxiosError } from "axios";
 import DeleteDiscountCodeModal from "apps/seller-ui/src/shared/components/modals/delete.discount-codes";
+import { getApiErrorMessage } from "apps/seller-ui/src/utils/api-error";
 
 const Page = () => {
   const [showModal, setShowModal] = useState(false);
@@ -228,11 +228,7 @@ const Page = () => {
               </button>
               {createDiscountCodeMutation.isError && (
                 <p className="text-red-500 text-sm mt-2">
-                  {(
-                    createDiscountCodeMutation.error as AxiosError<{
-                      message: string;
-                    }>
-                  )?.response?.data?.message || "Something went wrong"}
+                  {getApiErrorMessage(createDiscountCodeMutation.error) || "Something went wrong"}
                 </p>
               )}
             </form>

@@ -1,7 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
 import prisma from '@packages/libs/prisma';
 import {
+  AuthError,
+  ConflictError,
   NotFoundError,
+  UpstreamError,
   ValidationError,
 } from '@packages/error-handler';
 import imagekit from '@packages/libs/imagekit';
@@ -16,7 +19,7 @@ export const getCategories = async (
   try {
     const config = await prisma.site_config.findFirst({});
     if (!config) {
-      return res.status(404).json({ message: 'Site configuration not found' });
+      return next(new NotFoundError('Site configuration not found'));
     }
 
     return res.status(200).json({
@@ -113,7 +116,7 @@ export const deleteDiscountCode = async (
       return next(new NotFoundError('Discount code not found!'));
     }
     if (discountCode.sellerId !== seller_id) {
-      return next(new ValidationError('Unauthorized access!'));
+      return next(new AuthError('You can only delete your own discount codes'));
     }
 
     await prisma.discount_codes.delete({ where: { id: id } });
@@ -150,22 +153,18 @@ export const uploadProductImage = async (
       response,
     });
   } catch (error) {
-    const uploadError = error as {
-      status?: number;
-      message?: string;
-    };
-
-    console.error('ImageKit upload failed:', {
-      status: uploadError.status,
-      message: uploadError.message,
-    });
-
+    // Report ImageKit failures as 502. Passing its status through would
+    // turn, say, a bad ImageKit key (401) into a 401 for our own user,
+    // which the frontend treats as an expired session.
+    const uploadError = error as { status?: number; message?: string };
     if (uploadError.status) {
-      return res.status(uploadError.status).json({
-        error: uploadError.message || 'Image upload failed',
-      });
+      return next(
+        new UpstreamError('Image upload failed', {
+          provider: 'imagekit',
+          status: uploadError.status,
+        })
+      );
     }
-
     return next(error);
   }
 };
@@ -340,11 +339,11 @@ export const deleteProduct = async (
       select: { id: true, shopId: true, isDeleted: true },
     });
 
-    if (!product) return next(new ValidationError('Product not found'));
+    if (!product) return next(new NotFoundError('Product not found'));
     if (product.shopId !== sellerId)
-      return next(new ValidationError('Unauthorized action'));
+      return next(new AuthError('You can only delete your own products'));
     if (product.isDeleted)
-      return next(new ValidationError('Product is already deleted'));
+      return next(new ConflictError('Product is already deleted'));
 
     const deletedProduct = await prisma.products.update({
       where: { id: productId },
@@ -380,13 +379,11 @@ export const restoreProduct = async (
       select: { id: true, shopId: true, isDeleted: true },
     });
 
-    if (!product) return next(new ValidationError('Product not found'));
+    if (!product) return next(new NotFoundError('Product not found'));
     if (product.shopId != sellerId)
-      return next(new ValidationError('Unauthorized action'));
+      return next(new AuthError('You can only restore your own products'));
     if (!product.isDeleted)
-      return res.status(400).json({
-        message: 'Product is not is deleted state',
-      });
+      return next(new ConflictError('Product is not deleted'));
 
     await prisma.products.update({
       where: { id: productId },
@@ -395,7 +392,7 @@ export const restoreProduct = async (
 
     return res.status(200).json({ message: 'Product successfully restored!' });
   } catch (error) {
-    return res.status(500).json({ message: 'Error restoring product', error });
+    return next(error);
   }
 };
 
@@ -714,7 +711,7 @@ export const searchProducts = async (
   try {
     const query = req.query.q as string;
     if (!query || query.trim().length === 0) {
-      return res.status(400).json({ message: 'Search query is required.' });
+      return next(new ValidationError('Search query is required'));
     }
     const products = await prisma.products.findMany({
       where: {

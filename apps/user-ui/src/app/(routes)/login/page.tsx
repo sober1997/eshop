@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type FormData = {
   email: string;
@@ -42,7 +43,7 @@ const Login = () => {
     },
     onError: (error: AxiosError) => {
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         "Invalid credentials!";
       setServerError(errorMessage);
     },
@@ -64,7 +65,7 @@ const Login = () => {
     },
     onError: (error: AxiosError) => {
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         "Unable to sign in with Google.";
       setServerError(errorMessage);
     },

@@ -7,6 +7,7 @@ import axios, { AxiosError } from "axios";
 import { countries } from "apps/seller-ui/src/utils/countries";
 import CreateShop from "apps/seller-ui/src/shared/modules/auth/create-shop";
 import StripeLogo from "apps/seller-ui/src/assets/svgs/stripe-logo";
+import { getApiErrorMessage } from "apps/seller-ui/src/utils/api-error";
 
 const Signup = () => {
   const [activeStep, setActiveStep] = useState(1);
@@ -271,7 +272,7 @@ const Signup = () => {
                 {signupMutation.isError &&
                   signupMutation.error instanceof AxiosError && (
                     <p className="text-red-500 text-sm mt-2">
-                      {signupMutation.error.response?.data?.message ||
+                      {getApiErrorMessage(signupMutation.error) ||
                         signupMutation.error.message}
                     </p>
                   )}
@@ -319,7 +320,7 @@ const Signup = () => {
                 {verifyOtpMutation?.isError &&
                   verifyOtpMutation.error instanceof AxiosError && (
                     <p className="text-red-500 text-sm mt-2">
-                      {verifyOtpMutation.error.response?.data?.message ||
+                      {getApiErrorMessage(verifyOtpMutation.error) ||
                         verifyOtpMutation.error.message}
                     </p>
                   )}

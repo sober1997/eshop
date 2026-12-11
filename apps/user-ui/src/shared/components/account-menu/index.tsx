@@ -9,6 +9,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import useUser from 'apps/user-ui/src/hooks/useUser';
 import axiosInstance from 'apps/user-ui/src/utils/axiosInstance';
 import ProfileIcon from '../../../assets/svgs/profile-icon';
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
   const { user, isLoading } = useUser();
@@ -30,7 +31,7 @@ const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
     },
     onError: (error: AxiosError<{ message?: string }>) => {
       setLogoutError(
-        error.response?.data?.message || 'Unable to sign out. Try again.'
+        getApiErrorMessage(error) || 'Unable to sign out. Try again.'
       );
     },
   });

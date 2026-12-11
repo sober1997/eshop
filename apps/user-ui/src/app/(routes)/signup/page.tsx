@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import React, { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import axios, { AxiosError } from "axios";
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type FormData = {
   name: string;
@@ -94,7 +95,7 @@ const Signup = () => {
     },
     onError: (error: AxiosError) => {
       setGoogleError(
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
           "Unable to sign in with Google.",
       );
     },
@@ -282,7 +283,7 @@ const Signup = () => {
               {verifyOtpMutation?.isError &&
                 verifyOtpMutation.error instanceof AxiosError && (
                   <p className="text-red-500 text-sm mt-2">
-                    {verifyOtpMutation.error.response?.data?.message ||
+                    {getApiErrorMessage(verifyOtpMutation.error) ||
                       verifyOtpMutation.error.message}
                   </p>
                 )}

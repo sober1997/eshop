@@ -5,13 +5,14 @@ import axios from 'axios';
 import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type Step = 'email' | 'otp' | 'password' | 'complete';
 
 const apiErrorMessage = (error: unknown) => {
   if (axios.isAxiosError<{ message?: string }>(error)) {
     return (
-      error.response?.data?.message || 'Something went wrong. Please try again.'
+      getApiErrorMessage(error) || 'Something went wrong. Please try again.'
     );
   }
   return error instanceof Error
