@@ -1,24 +1,27 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import proxy from 'express-http-proxy';
-import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
-import { httpEnv, loadEnv, mongoEnv } from '@packages/libs/config';
+import { httpEnv, loadEnv, redisEnv } from '@packages/libs/config';
 import { errorBody } from '@packages/error-handler/error-middleware';
-import prisma from '@packages/libs/prisma';
+import redis from '@packages/libs/redis';
+import { createRateLimiter } from '@packages/libs/redis/rate-limit';
 import {
   createServiceApp,
   finishServiceApp,
   startServer,
 } from '@packages/libs/service/app';
-import initializeSiteConfig from './libs/initializeSiteConfig';
+import { rateLimit } from './rate-limit';
+import { resolveUpstream, type Upstream } from './routes';
 
 const config = loadEnv({
   ...httpEnv,
-  ...mongoEnv,
+  ...redisEnv,
   PORT: z.coerce.number().int().default(8080),
   AUTH_SERVICE_URL: z.string().url().default('http://localhost:6001'),
   PRODUCT_SERVICE_URL: z.string().url().default('http://localhost:6003'),
+  // Requests per client IP per window, across all gateway replicas.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 });
 
@@ -26,7 +29,7 @@ const { app, logger } = createServiceApp({
   service: 'api-gateway',
   corsOrigins: config.CORS_ORIGINS,
   readinessChecks: {
-    mongodb: () => prisma.$runCommandRaw({ ping: 1 }),
+    redis: () => redis.ping(),
   },
   // The gateway forwards request bodies untouched; each service parses
   // them and enforces its own size limit.
@@ -35,22 +38,10 @@ const { app, logger } = createServiceApp({
 
 app.use(
   rateLimit({
-    windowMs: 15 * 60 * 1000,
+    limiter: createRateLimiter(redis),
     limit: config.RATE_LIMIT_MAX,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
-    handler: (req, res) => {
-      res
-        .status(429)
-        .json(
-          errorBody(
-            'RATE_LIMITED',
-            'Too many requests, please try again later',
-            (req as Request & { id?: string }).id
-          )
-        );
-    },
+    windowMs: config.RATE_LIMIT_WINDOW_MS,
+    logger,
   })
 );
 
@@ -82,11 +73,22 @@ const proxyErrorHandler = (
 const forwardTo = (target: string) =>
   proxy(target, {
     timeout: config.UPSTREAM_TIMEOUT_MS,
+    // Forward the path unchanged: services mount their routes at /api/v1.
+    proxyReqPathResolver: (req) => req.originalUrl,
     proxyErrorHandler,
   });
 
-app.use('/product', forwardTo(config.PRODUCT_SERVICE_URL));
-app.use('/', forwardTo(config.AUTH_SERVICE_URL));
+const upstreams: Record<Upstream, ReturnType<typeof forwardTo>> = {
+  auth: forwardTo(config.AUTH_SERVICE_URL),
+  product: forwardTo(config.PRODUCT_SERVICE_URL),
+};
+
+// Paths no service owns fall through to the standard 404.
+app.use((req, res, next) => {
+  const upstream = resolveUpstream(req.path);
+  if (!upstream) return next();
+  return upstreams[upstream](req, res, next);
+});
 
 finishServiceApp(app);
 
@@ -94,9 +96,5 @@ startServer(app, {
   port: config.PORT,
   host: config.HOST,
   logger,
-  onShutdown: () => prisma.$disconnect(),
+  onShutdown: () => redis.quit(),
 });
-
-initializeSiteConfig()
-  .then(() => logger.info('site configuration initialized'))
-  .catch((error) => logger.error({ err: error }, 'site configuration failed'));
