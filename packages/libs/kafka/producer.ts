@@ -42,9 +42,14 @@ export const createProducer = (
   };
 };
 
+// A few quick retries ride out a leader change. Longer outages are left
+// to the caller (the outbox relay backs off and records the failure):
+// kafkajs's default of retrying a send for half a minute would hide the
+// outage from the relay and hold its lease meanwhile.
 const defaultProducer = () =>
   getKafka().producer({
     idempotent: true,
     maxInFlightRequests: 1,
     allowAutoTopicCreation: false,
+    retry: { retries: 3, initialRetryTime: 200, maxRetryTime: 2_000 },
   });

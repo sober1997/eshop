@@ -174,7 +174,14 @@ export const startConsumer = async (
 ): Promise<RunningConsumer> => {
   const { groupId, logger, registry } = options;
   const consumer = (
-    options.createConsumer ?? ((id) => getKafka().consumer({ groupId: id }))
+    options.createConsumer ??
+    ((id) =>
+      getKafka().consumer({
+        groupId: id,
+        // Reconnect within seconds of Kafka coming back, instead of the
+        // default backoff that grows to half a minute.
+        retry: { initialRetryTime: 300, maxRetryTime: 5_000, retries: 10 },
+      }))
   )(groupId);
 
   // Shared by every consumer in the process (labelled by group), and

@@ -159,7 +159,7 @@ export const startOutboxRelay = (options: RelayOptions): OutboxRelay => {
   const { logger, source } = options;
   const idleMs = options.idleMs ?? 200;
   const leaseMs = options.leaseMs ?? 15_000;
-  const maxBackoffMs = options.maxBackoffMs ?? 30_000;
+  const maxBackoffMs = options.maxBackoffMs ?? 10_000;
   const lease = createLease(
     options.redis,
     `lease:outbox-relay:${source}`,
