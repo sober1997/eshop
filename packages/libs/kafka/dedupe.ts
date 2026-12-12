@@ -6,7 +6,15 @@ import { inTransaction, type Tx } from '../prisma/transaction';
 // a no-op by recording the event id in processed_events, unique per
 // (consumer, eventId).
 
-const isDuplicate = (error: unknown) => (error as { code?: string })?.code === 'P2002';
+const isUniqueViolation = (error: unknown) => (error as { code?: string })?.code === 'P2002';
+
+const alreadyProcessed = async (consumer: string, eventId: string) =>
+  Boolean(
+    await prisma.processed_events.findUnique({
+      where: { consumer_eventId: { consumer, eventId } },
+      select: { id: true },
+    })
+  );
 
 // For effects in MongoDB: the id is recorded in the same transaction as the
 // effect, so either both happen or neither does (exactly-once effect).
@@ -23,7 +31,10 @@ export const processOnce = async (
     });
     return true;
   } catch (error) {
-    if (isDuplicate(error)) return false;
+    // A unique violation can also come from the work itself (two upserts
+    // racing to create the same row). Only a recorded id means "seen";
+    // anything else is rethrown so the consumer retries the event.
+    if (isUniqueViolation(error) && (await alreadyProcessed(consumer, eventId))) return false;
     throw error;
   }
 };
@@ -37,16 +48,12 @@ export const processOnceAfter = async (
   eventId: string,
   work: () => Promise<void>
 ): Promise<boolean> => {
-  const seen = await prisma.processed_events.findUnique({
-    where: { consumer_eventId: { consumer, eventId } },
-    select: { id: true },
-  });
-  if (seen) return false;
+  if (await alreadyProcessed(consumer, eventId)) return false;
   await work();
   try {
     await prisma.processed_events.create({ data: { consumer, eventId } });
   } catch (error) {
-    if (!isDuplicate(error)) throw error;
+    if (!isUniqueViolation(error)) throw error;
   }
   return true;
 };

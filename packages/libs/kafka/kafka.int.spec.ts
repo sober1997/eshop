@@ -203,6 +203,21 @@ describe('consumers', () => {
     expect(stats?.ordersPlaced).toBe(1);
   });
 
+  it('does not mistake a unique violation in the work for a repeat delivery', async () => {
+    const key = { shopId: '000000000000000000000002', day: '2026-12-11' };
+    await prisma.shop_daily_stats.create({ data: key });
+    const event = envelope('OrderPlaced', { orderId: randomUUID() });
+
+    // The work collides with an existing row, as two racing upserts can.
+    const attempt = lib.processOnce('test-analytics', event.id, async (tx) => {
+      await tx.shop_daily_stats.create({ data: key });
+    });
+
+    await expect(attempt).rejects.toMatchObject({ code: 'P2002' });
+    // Not recorded, so the consumer's retry will run it again.
+    expect(await prisma.processed_events.count({ where: { eventId: event.id } })).toBe(0);
+  });
+
   it('dead-letters a message that keeps failing and goes on with the next one', async () => {
     const orderId = randomUUID();
     const poison = envelope('OrderPlaced', { orderId, poison: true });
