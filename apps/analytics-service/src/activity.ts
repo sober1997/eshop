@@ -1,26 +1,16 @@
-import prisma from '@packages/libs/prisma';
+import type { UserActivity } from '@packages/libs/events';
+import type { Tx } from '@packages/libs/prisma/transaction';
 
-export const analyticsActions = [
-  'shop_visit',
-  'product_view',
-  'add_to_cart',
-  'remove_from_cart',
-  'add_to_wishlist',
-  'remove_from_wishlist',
-  'purchase',
-] as const;
+// Storefront behaviour (views, cart and wishlist changes) into per-user
+// and per-product analytics. Runs inside processOnce: the event id is
+// recorded in the same transaction, so a redelivery changes nothing.
+//
+// updateUserAnalytics reads, changes and writes a user's action list. That
+// is safe without a lock because events are keyed by user id: one user's
+// events share a partition, which one consumer handles one at a time.
 
-export type AnalyticsAction = (typeof analyticsActions)[number];
-
-export type AnalyticsEvent = {
-  userId?: string;
-  productId?: string;
-  shopId?: string;
-  action: AnalyticsAction;
-  country?: string;
-  city?: string;
-  device?: string;
-};
+type AnalyticsAction = UserActivity['action'];
+export type AnalyticsEvent = UserActivity;
 
 const activeActionForEvent: Partial<
   Record<AnalyticsAction, 'add_to_cart' | 'add_to_wishlist'>
@@ -32,13 +22,14 @@ const activeActionForEvent: Partial<
 };
 
 export const updateUserAnalytics = async (
+  tx: Tx,
   event: AnalyticsEvent
 ): Promise<boolean> => {
   const activeAction = activeActionForEvent[event.action];
   if (!event.userId) return Boolean(activeAction && event.productId);
 
   const now = new Date();
-  const existingData = await prisma.userAnalytics.findUnique({
+  const existingData = await tx.userAnalytics.findUnique({
     where: { userId: event.userId },
     select: { actions: true },
   });
@@ -96,7 +87,7 @@ export const updateUserAnalytics = async (
   if (event.city) locationFields.city = event.city;
   if (event.device) locationFields.device = event.device;
 
-  await prisma.userAnalytics.upsert({
+  await tx.userAnalytics.upsert({
     where: { userId: event.userId },
     update: {
       lastVisited: now,
@@ -115,6 +106,7 @@ export const updateUserAnalytics = async (
 };
 
 export const updatedProductAnalytics = async (
+  tx: Tx,
   event: AnalyticsEvent,
   activeActionChanged: boolean
 ) => {
@@ -135,7 +127,7 @@ export const updatedProductAnalytics = async (
     case 'shop_visit':
       return;
     case 'product_view':
-      await prisma.productAnalytics.upsert({
+      await tx.productAnalytics.upsert({
         where,
         update: { views: { increment: 1 }, lastViewedAt: now },
         create: { ...baseData, views: 1, lastViewedAt: now },
@@ -143,7 +135,7 @@ export const updatedProductAnalytics = async (
       return;
     case 'add_to_cart':
       if (activeActionChanged) {
-        await prisma.productAnalytics.upsert({
+        await tx.productAnalytics.upsert({
           where,
           update: { cartAdds: { increment: 1 } },
           create: { ...baseData, cartAdds: 1 },
@@ -152,12 +144,12 @@ export const updatedProductAnalytics = async (
       return;
     case 'remove_from_cart': {
       if (!activeActionChanged) return;
-      const result = await prisma.productAnalytics.updateMany({
+      const result = await tx.productAnalytics.updateMany({
         where: { ...where, cartAdds: { gt: 0 } },
         data: { cartAdds: { decrement: 1 } },
       });
       if (result.count === 0) {
-        await prisma.productAnalytics.upsert({
+        await tx.productAnalytics.upsert({
           where,
           update: {},
           create: baseData,
@@ -167,7 +159,7 @@ export const updatedProductAnalytics = async (
     }
     case 'add_to_wishlist':
       if (activeActionChanged) {
-        await prisma.productAnalytics.upsert({
+        await tx.productAnalytics.upsert({
           where,
           update: { wishListAdds: { increment: 1 } },
           create: { ...baseData, wishListAdds: 1 },
@@ -176,12 +168,12 @@ export const updatedProductAnalytics = async (
       return;
     case 'remove_from_wishlist': {
       if (!activeActionChanged) return;
-      const result = await prisma.productAnalytics.updateMany({
+      const result = await tx.productAnalytics.updateMany({
         where: { ...where, wishListAdds: { gt: 0 } },
         data: { wishListAdds: { decrement: 1 } },
       });
       if (result.count === 0) {
-        await prisma.productAnalytics.upsert({
+        await tx.productAnalytics.upsert({
           where,
           update: {},
           create: baseData,
@@ -190,16 +182,14 @@ export const updatedProductAnalytics = async (
       return;
     }
     case 'purchase':
-      await prisma.productAnalytics.upsert({
-        where,
-        update: { purchases: { increment: 1 } },
-        create: { ...baseData, purchases: 1 },
-      });
+      // Purchases are counted from OrderPaid (see sales.ts), which the
+      // server emits once per paid order; a browser event can be missing,
+      // repeated or forged.
       return;
   }
 };
 
-export const processAnalyticsEvent = async (event: AnalyticsEvent) => {
-  const activeActionChanged = await updateUserAnalytics(event);
-  await updatedProductAnalytics(event, activeActionChanged);
+export const recordActivity = async (tx: Tx, event: AnalyticsEvent) => {
+  const activeActionChanged = await updateUserAnalytics(tx, event);
+  await updatedProductAnalytics(tx, event, activeActionChanged);
 };

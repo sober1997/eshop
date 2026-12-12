@@ -1,129 +1,86 @@
 import { z } from 'zod';
-import { httpEnv, loadEnv, mongoEnv } from '@packages/libs/config';
+import { httpEnv, kafkaEnv, loadEnv, mongoEnv } from '@packages/libs/config';
+import type { OrderCancelled, OrderPaid, OrderPlaced, UserActivity } from '@packages/libs/events';
+import { topics } from '@packages/libs/events';
+import { createProducer, processOnce, startConsumer, type EventHandler } from '@packages/libs/kafka';
 import prisma from '@packages/libs/prisma';
-import {
-  createServiceApp,
-  finishServiceApp,
-  startServer,
-} from '@packages/libs/service/app';
-import { getKafka } from '@packages/utils/kafka';
-import {
-  analyticsActions,
-  processAnalyticsEvent,
-  type AnalyticsEvent,
-} from './services/analytics.service';
+import type { Tx } from '@packages/libs/prisma/transaction';
+import { createServiceApp, finishServiceApp, startServer } from '@packages/libs/service/app';
+import { recordActivity } from './activity';
+import { onOrderCancelled, onOrderPaid, onOrderPlaced } from './sales';
 
 const config = loadEnv({
   ...httpEnv,
   ...mongoEnv,
+  ...kafkaEnv,
   PORT: z.coerce.number().int().default(6004),
 });
 
-const consumer = getKafka().consumer({ groupId: 'user-events-group' });
+// The consumer group, and the name its processed events are recorded
+// under. Every replica joins it; Kafka splits the partitions between them.
+const CONSUMER = 'analytics';
 
-// Ready once the consumer has joined its group; not ready after a crash.
-let consumerReady = false;
-consumer.on(consumer.events.GROUP_JOIN, () => {
-  consumerReady = true;
-});
-consumer.on(consumer.events.CRASH, () => {
-  consumerReady = false;
-});
+// Applies an event's effect and records it as processed in one
+// transaction, so a redelivered event is skipped.
+const once =
+  <T>(apply: (tx: Tx, data: T, occurredAt: string) => Promise<void>): EventHandler =>
+  async (event, { logger }) => {
+    const applied = await processOnce(CONSUMER, event.id, (tx) => apply(tx, event.data as T, event.occurredAt));
+    if (!applied) logger.debug('event already processed');
+  };
 
-// A consumer has no API, but it still needs health, readiness and metrics
-// endpoints for Kubernetes probes and Prometheus.
-const { app, logger } = createServiceApp({
+const handlers: Record<string, EventHandler> = {
+  UserActivity: once<UserActivity>((tx, data) => recordActivity(tx, data)),
+  OrderPlaced: once<OrderPlaced>(onOrderPlaced),
+  OrderPaid: once<OrderPaid>((tx, data) => onOrderPaid(tx, data)),
+  OrderCancelled: once<OrderCancelled>(onOrderCancelled),
+};
+
+let consumerReady = () => false;
+
+// No public API: the HTTP server is for health, readiness and metrics.
+const { app, logger, registry } = createServiceApp({
   service: 'analytics-service',
   corsOrigins: [],
   parseBody: false,
   readinessChecks: {
     mongodb: () => prisma.$runCommandRaw({ ping: 1 }),
     kafka: async () => {
-      if (!consumerReady) throw new Error('consumer has not joined its group');
+      if (!consumerReady()) throw new Error('consumer has not joined its group');
     },
   },
 });
 finishServiceApp(app);
 
-const eventQueue: AnalyticsEvent[] = [];
-const validActions = new Set<string>(analyticsActions);
-let isProcessingQueue = false;
+const producer = createProducer();
 
-const isAnalyticsEvent = (value: unknown): value is AnalyticsEvent => {
-  if (typeof value !== 'object' || value === null) return false;
-  const event = value as Record<string, unknown>;
-
-  return (
-    typeof event.action === 'string' &&
-    validActions.has(event.action) &&
-    (event.userId === undefined || typeof event.userId === 'string') &&
-    (event.productId === undefined || typeof event.productId === 'string') &&
-    (event.shopId === undefined || typeof event.shopId === 'string') &&
-    (event.country === undefined || typeof event.country === 'string') &&
-    (event.city === undefined || typeof event.city === 'string') &&
-    (event.device === undefined || typeof event.device === 'string')
-  );
-};
-
-const processQueue = async () => {
-  if (eventQueue.length === 0 || isProcessingQueue) return;
-
-  isProcessingQueue = true;
-  const events = [...eventQueue];
-  eventQueue.length = 0;
-
-  try {
-    for (const event of events) {
-      try {
-        await processAnalyticsEvent(event);
-      } catch (error) {
-        logger.error({ err: error, event }, 'failed to process analytics event');
-      }
-    }
-  } finally {
-    isProcessingQueue = false;
-  }
-};
-
-setInterval(() => {
-  void processQueue();
-}, 3000);
-
-// kafka consumer for user events
-export const consumeKafkaMessages = async () => {
-  // connect to the kafka broker
-  await consumer.connect();
-  await consumer.subscribe({ topic: 'users-events', fromBeginning: false });
-
-  await consumer.run({
-    eachMessage: async ({ message }) => {
-      if (!message.value) return;
-      try {
-        const event: unknown = JSON.parse(message.value.toString());
-        if (!isAnalyticsEvent(event)) {
-          logger.warn({ event }, 'ignoring invalid analytics event');
-          return;
-        }
-        eventQueue.push(event);
-      } catch (error) {
-        logger.warn({ err: error }, 'failed to parse analytics event');
-      }
-    },
-  });
-};
+const consumer = startConsumer({
+  groupId: CONSUMER,
+  topics: [topics.orders, topics.userActivity],
+  handlers,
+  producer,
+  logger,
+  registry,
+  // Stats are derived only from events, so a new deployment can rebuild
+  // them from what the topics still hold.
+  fromBeginning: true,
+});
+consumer.then((running) => {
+  consumerReady = running.ready;
+});
 
 startServer(app, {
   port: config.PORT,
   host: config.HOST,
   logger,
   onShutdown: async () => {
-    await consumer.disconnect();
-    await processQueue();
+    await (await consumer.catch(() => undefined))?.stop();
+    await producer.disconnect();
     await prisma.$disconnect();
   },
 });
 
-consumeKafkaMessages().catch((error) => {
+consumer.catch((error) => {
   logger.fatal({ err: error }, 'kafka consumer failed to start');
   process.exit(1);
 });

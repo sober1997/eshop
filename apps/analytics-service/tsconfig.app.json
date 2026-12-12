@@ -11,5 +11,5 @@
     "../../packages/**/*.ts",
     "../../prisma/generated/**/*.ts"
   ],
-  "exclude": ["../../packages/**/*.spec.ts"]
+  "exclude": ["src/**/*.spec.ts", "../../packages/**/*.spec.ts"]
 }

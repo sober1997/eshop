@@ -1,5 +1,12 @@
 'use server';
+import { randomUUID } from 'node:crypto';
 import type { Producer } from 'kafkajs';
+import {
+  envelope,
+  topics,
+  userActivityActions,
+  type UserActivity,
+} from 'packages/libs/events';
 import { getKafka } from 'packages/utils/kafka';
 
 // One long-lived producer per server process. Connecting and disconnecting
@@ -18,6 +25,8 @@ const getProducer = () => {
   return producerReady;
 };
 
+const validActions = new Set<string>(userActivityActions);
+
 export async function sendKafkaEvent(eventData: {
   userId?: string;
   productId?: string;
@@ -27,11 +36,17 @@ export async function sendKafkaEvent(eventData: {
   country: string;
   city?: string;
 }) {
+  // A server action can be called with anything; drop what analytics
+  // would reject anyway.
+  if (!validActions.has(eventData.action)) return;
+
   try {
     const producer = await getProducer();
+    const event = envelope<UserActivity>('UserActivity', eventData as UserActivity);
     await producer.send({
-      topic: 'users-events',
-      messages: [{ value: JSON.stringify(eventData) }],
+      topic: topics.userActivity,
+      // Keyed by user, so one user's events are consumed in order.
+      messages: [{ key: eventData.userId ?? randomUUID(), value: JSON.stringify(event) }],
     });
   } catch (error) {
     // Analytics must never break the shopping flow, so failures are logged
