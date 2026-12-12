@@ -1,6 +1,6 @@
 import prisma from '@packages/libs/prisma';
 
-type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 // MongoDB aborts a transaction that writes a document another open
 // transaction has written (a write conflict) instead of waiting for it.

@@ -7,7 +7,7 @@ import {
   type ShopOrderStatusChanged,
 } from '@packages/libs/events';
 import { canTransition, rollUp, sourcesOf, type OrderStatus } from '../domain/status';
-import { inTransaction } from './transaction';
+import { inTransaction } from '@packages/libs/prisma/transaction';
 import { orderInclude, shopOrderInclude } from './order.view';
 
 export type Actor =
