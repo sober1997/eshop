@@ -72,7 +72,7 @@ describes, and a relay in the owning service publishes it. Consumers:
 
 | Service | Port | Consumes | Does |
 |---|---|---|---|
-| product-service | 6003 | `inventory-events` | evicts product cache, low-stock alerts, sales counts |
+| product-service | 6003 | `order-events` | evicts product cache, publishes low-stock alerts to `inventory-events`, sales counts |
 | analytics-service | 6004 | `order-events`, `users-events` | per-shop daily sales, product and user activity |
 | notification-service | 6006 | `order-events`, `inventory-events` | customer and vendor emails (Mailpit locally, `http://localhost:8025`) |
 
