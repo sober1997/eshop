@@ -5,6 +5,7 @@ export { getKafka };
 export { createProducer, type EventProducer } from './producer';
 export {
   startConsumer,
+  keepConsumerRunning,
   processMessage,
   defaultRetry,
   type EventHandler,

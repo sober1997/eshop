@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { httpEnv, kafkaEnv, loadEnv, mongoEnv } from '@packages/libs/config';
 import type { OrderCancelled, OrderPaid, OrderPlaced, UserActivity } from '@packages/libs/events';
 import { topics } from '@packages/libs/events';
-import { createProducer, processOnce, startConsumer, type EventHandler } from '@packages/libs/kafka';
+import { createProducer, keepConsumerRunning, processOnce, type EventHandler } from '@packages/libs/kafka';
 import prisma from '@packages/libs/prisma';
 import type { Tx } from '@packages/libs/prisma/transaction';
 import { createServiceApp, finishServiceApp, startServer } from '@packages/libs/service/app';
@@ -36,8 +36,6 @@ const handlers: Record<string, EventHandler> = {
   OrderCancelled: once<OrderCancelled>(onOrderCancelled),
 };
 
-let consumerReady = () => false;
-
 // No public API: the HTTP server is for health, readiness and metrics.
 const { app, logger, registry } = createServiceApp({
   service: 'analytics-service',
@@ -46,7 +44,7 @@ const { app, logger, registry } = createServiceApp({
   readinessChecks: {
     mongodb: () => prisma.$runCommandRaw({ ping: 1 }),
     kafka: async () => {
-      if (!consumerReady()) throw new Error('consumer has not joined its group');
+      if (!consumer.ready()) throw new Error('consumer has not joined its group');
     },
   },
 });
@@ -54,7 +52,7 @@ finishServiceApp(app);
 
 const producer = createProducer();
 
-const consumer = startConsumer({
+const consumer = keepConsumerRunning({
   groupId: CONSUMER,
   topics: [topics.orders, topics.userActivity],
   handlers,
@@ -65,22 +63,14 @@ const consumer = startConsumer({
   // them from what the topics still hold.
   fromBeginning: true,
 });
-consumer.then((running) => {
-  consumerReady = running.ready;
-});
 
 startServer(app, {
   port: config.PORT,
   host: config.HOST,
   logger,
   onShutdown: async () => {
-    await (await consumer.catch(() => undefined))?.stop();
+    await consumer.stop();
     await producer.disconnect();
     await prisma.$disconnect();
   },
-});
-
-consumer.catch((error) => {
-  logger.fatal({ err: error }, 'kafka consumer failed to start');
-  process.exit(1);
 });
