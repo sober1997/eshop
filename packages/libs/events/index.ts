@@ -69,7 +69,9 @@ export const isEnvelope = (value: unknown): value is EventEnvelope => {
 export type OrderLine = {
   productId: string;
   shopId: string;
-  title: string;
+  // Added after version 1 was first published: events written before
+  // then lack it, and consumers must cope (additive change, same version).
+  title?: string;
   category: string;
   quantity: number;
   totalCents: number;

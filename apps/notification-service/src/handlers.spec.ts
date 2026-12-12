@@ -126,6 +126,17 @@ describe('notification handlers', () => {
     expect(retry.sent.map((e) => e.to)).toEqual(['seller-B@mail.test']);
   });
 
+  it('handles events written before order lines had titles', async () => {
+    const { handlers, sent } = setup();
+    const old = {
+      ...placed,
+      lines: placed.lines.map(({ title: _title, ...line }) => line),
+    };
+    await handlers.OrderPlaced(envelope('OrderPlaced', old), ctx);
+    expect(sent).toHaveLength(3);
+    expect(sent[0].text).toContain('2 x Item');
+  });
+
   it('skips recipients that no longer exist', async () => {
     const { handlers, sent } = setup();
     await handlers.OrderCancelled(

@@ -23,11 +23,14 @@ export const money = (cents: number, currency = 'usd') =>
     cents / 100
   );
 
+// Events from before titles were added have none.
+const titleOf = (l: OrderLine) => l.title ?? 'Item';
+
 const lineText = (l: OrderLine, currency: string) =>
-  `${l.quantity} x ${l.title}  ${money(l.totalCents, currency)}`;
+  `${l.quantity} x ${titleOf(l)}  ${money(l.totalCents, currency)}`;
 
 const lineHtml = (l: OrderLine, currency: string) =>
-  `<li>${l.quantity} &times; ${escapeHtml(l.title)} &mdash; ${money(
+  `<li>${l.quantity} &times; ${escapeHtml(titleOf(l))} &mdash; ${money(
     l.totalCents,
     currency
   )}</li>`;
