@@ -171,11 +171,11 @@ const buildChecks = () => [
     allowSort: true,
   },
   {
-    name: 'Outbox relay: oldest unpublished events',
+    name: "Outbox relay: a service's oldest unpublished events",
     collection: 'outbox_events',
-    filter: { status: 'pending' },
-    sort: { createdAt: 1 },
-    index: 'outbox_pending',
+    filter: { source: 'order-service', status: 'pending' },
+    sort: { createdAt: 1, _id: 1 },
+    index: 'outbox_pending_by_source',
   },
 ];
 
