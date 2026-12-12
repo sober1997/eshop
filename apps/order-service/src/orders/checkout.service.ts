@@ -1,10 +1,11 @@
 import prisma from '@packages/libs/prisma';
 import { AppError, ValidationError } from '@packages/error-handler';
-import { envelope, topics, type OrderPlaced } from '@packages/libs/events';
+import type { OrderPlaced } from '@packages/libs/events';
 import { loadProducts, type CatalogProduct } from '../catalog';
 import { cartStore } from '../cart/cart.service';
 import { priceOrder, type CartLine, type Coupon } from '../domain/pricing';
 import { inTransaction } from '@packages/libs/prisma/transaction';
+import { orderEvent } from './events';
 import { orderInclude } from './order.view';
 
 export type ShippingAddress = {
@@ -187,14 +188,7 @@ export const placeOrder = async (input: PlaceOrderInput) => {
           }))
         ),
       };
-      await tx.outbox_events.create({
-        data: {
-          topic: topics.orders,
-          key: created.id,
-          type: 'OrderPlaced',
-          payload: envelope('OrderPlaced', event) as object,
-        },
-      });
+      await tx.outbox_events.create({ data: orderEvent(created.id, 'OrderPlaced', event) });
       return created;
     });
   } catch (error) {

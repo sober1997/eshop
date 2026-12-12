@@ -1,13 +1,9 @@
 import prisma from '@packages/libs/prisma';
 import { AppError, NotFoundError } from '@packages/error-handler';
-import {
-  envelope,
-  topics,
-  type OrderCancelled,
-  type ShopOrderStatusChanged,
-} from '@packages/libs/events';
+import type { OrderCancelled, ShopOrderStatusChanged } from '@packages/libs/events';
 import { canTransition, rollUp, sourcesOf, type OrderStatus } from '../domain/status';
 import { inTransaction } from '@packages/libs/prisma/transaction';
+import { orderEvent } from './events';
 import { orderInclude, shopOrderInclude } from './order.view';
 
 export type Actor =
@@ -67,9 +63,7 @@ export const cancelOrder = async (orderId: string, actor: Actor, reason: string)
       });
     }
     const event: OrderCancelled = { orderId, userId: order.userId, reason, by: actor.role, lines };
-    await tx.outbox_events.create({
-      data: { topic: topics.orders, key: orderId, type: 'OrderCancelled', payload: envelope('OrderCancelled', event) as object },
-    });
+    await tx.outbox_events.create({ data: orderEvent(orderId, 'OrderCancelled', event) });
   });
 
   const updated = await prisma.orders.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
@@ -119,14 +113,7 @@ export const transitionShopOrder = async (
       from: current.status,
       to,
     };
-    await tx.outbox_events.create({
-      data: {
-        topic: topics.orders,
-        key: current.orderId,
-        type: 'ShopOrderStatusChanged',
-        payload: envelope('ShopOrderStatusChanged', event) as object,
-      },
-    });
+    await tx.outbox_events.create({ data: orderEvent(current.orderId, 'ShopOrderStatusChanged', event) });
   });
 
   return prisma.shop_orders.findUniqueOrThrow({ where: { id: shopOrderId }, include: shopOrderInclude });

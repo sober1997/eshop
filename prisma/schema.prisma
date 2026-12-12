@@ -199,11 +199,47 @@ model outbox_events {
   key String
   type String
   payload Json
+  // The service whose relay publishes it: each service relays only its
+  // own events, so services never wait on each other's relays.
+  source String
   // "pending" until the relay has published it, then "published".
   status String @default("pending")
+  // Failed publish attempts and the last error, for troubleshooting.
   attempts Int @default(0)
+  lastError String?
   createdAt DateTime @default(now())
   publishedAt DateTime?
+}
+
+// Events a consumer has already handled. Kafka delivers at least once, so
+// a consumer records each event id in the same transaction as its effect
+// and skips ids it has seen. Entries expire after the longest time a
+// redelivery can happen (topic retention), see migration 0008.
+model processed_events {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  consumer String
+  eventId String
+  processedAt DateTime @default(now())
+
+  @@unique([consumer, eventId])
+}
+
+// One shop's sales on one UTC day, kept by analytics-service from order
+// events. The vendor dashboard reads these instead of aggregating orders.
+model shop_daily_stats {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  shopId String @db.ObjectId
+  // UTC day, YYYY-MM-DD.
+  day String
+  ordersPlaced Int @default(0)
+  unitsOrdered Int @default(0)
+  grossCents Int @default(0)
+  ordersPaid Int @default(0)
+  revenueCents Int @default(0)
+  ordersCancelled Int @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([shopId, day])
 }
 
 model sellers {
