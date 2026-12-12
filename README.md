@@ -64,6 +64,22 @@ With the services running, Swagger UI for the whole API is at
 documents are generated from the route declarations and their zod
 schemas, so they always match the code.
 
+## Events
+
+Services publish events to Kafka through a transactional outbox: the
+event is written in the same MongoDB transaction as the change it
+describes, and a relay in the owning service publishes it. Consumers:
+
+| Service | Port | Consumes | Does |
+|---|---|---|---|
+| product-service | 6003 | `inventory-events` | evicts product cache, low-stock alerts, sales counts |
+| analytics-service | 6004 | `order-events`, `users-events` | per-shop daily sales, product and user activity |
+| notification-service | 6006 | `order-events`, `inventory-events` | customer and vendor emails (Mailpit locally, `http://localhost:8025`) |
+
+A message that keeps failing goes to `<topic>.dlq`. After fixing the
+cause, `npm run kafka:replay-dlq -- --topic order-events [--group notifications]`
+puts it back; consumers skip events they have already processed.
+
 ## Kafka TLS
 
 The Kafka client verifies the broker certificate by default. If your broker
