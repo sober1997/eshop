@@ -18,9 +18,17 @@ const recreate = async (collection, key) => {
 
 module.exports = {
   async up(db) {
-    await recreate(db.collection('products'), { shopId: 1, createdAt: -1, _id: -1 });
+    await recreate(db.collection('products'), {
+      shopId: 1,
+      createdAt: -1,
+      _id: -1,
+    });
   },
   async down(db) {
-    await recreate(db.collection('products'), { shopId: 1, isDeleted: 1, createdAt: -1 });
+    await recreate(db.collection('products'), {
+      shopId: 1,
+      isDeleted: 1,
+      createdAt: -1,
+    });
   },
 };

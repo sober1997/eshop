@@ -34,7 +34,11 @@ const TOPIC = 'order-events';
 
 beforeAll(async () => {
   let kafka: { container: StartedTestContainer; broker: string };
-  [mongo, redisContainer, kafka] = await Promise.all([startMongo(), startRedis(), startKafka()]);
+  [mongo, redisContainer, kafka] = await Promise.all([
+    startMongo(),
+    startRedis(),
+    startKafka(),
+  ]);
   kafkaContainer = kafka.container;
   process.env.DATABASE_URL = mongoUrl(mongo, 'eshop_kafka_test');
   process.env.REDIS_DATABASE_URI = redisContainer.getConnectionUrl();
@@ -57,10 +61,17 @@ afterAll(async () => {
   await prisma?.$disconnect();
   redis?.disconnect();
   await client?.close();
-  await Promise.all([mongo?.stop(), redisContainer?.stop(), kafkaContainer?.stop()]);
+  await Promise.all([
+    mongo?.stop(),
+    redisContainer?.stop(),
+    kafkaContainer?.stop(),
+  ]);
 });
 
-const until = async (check: () => Promise<boolean> | boolean, timeoutMs = 30_000) => {
+const until = async (
+  check: () => Promise<boolean> | boolean,
+  timeoutMs = 30_000
+) => {
   const deadline = Date.now() + timeoutMs;
   while (!(await check())) {
     if (Date.now() > deadline) throw new Error('timed out waiting');
@@ -73,7 +84,9 @@ const addToOutbox = async (source: string, orderId: string, count: number) => {
   for (let i = 0; i < count; i++) {
     const event = envelope('OrderPlaced', { orderId, seq: i });
     events.push(event);
-    await prisma.outbox_events.create({ data: lib.outboxRecord(source, TOPIC, orderId, event) });
+    await prisma.outbox_events.create({
+      data: lib.outboxRecord(source, TOPIC, orderId, event),
+    });
   }
   return events;
 };
@@ -82,7 +95,10 @@ const addToOutbox = async (source: string, orderId: string, count: number) => {
 const collect = async (types: EventEnvelope['type'][] = ['OrderPlaced']) => {
   const seen: { event: EventEnvelope; key?: string; partition: number }[] = [];
   const producer = lib.createProducer();
-  const handler = async (event: EventEnvelope, ctx: { key?: string; partition: number }) => {
+  const handler = async (
+    event: EventEnvelope,
+    ctx: { key?: string; partition: number }
+  ) => {
     seen.push({ event, key: ctx.key, partition: ctx.partition });
   };
   const consumer = await lib.startConsumer({
@@ -116,11 +132,17 @@ describe('outbox relay', () => {
       expect(await relay.publishPending()).toBe(5);
       expect(await relay.publishPending()).toBe(0);
 
-      await until(() => collector.seen.filter((s) => s.key === orderId).length === 5);
+      await until(
+        () => collector.seen.filter((s) => s.key === orderId).length === 5
+      );
       const mine = collector.seen.filter((s) => s.key === orderId);
       expect(mine.map((s) => s.event.id)).toEqual(events.map((e) => e.id));
       expect(new Set(mine.map((s) => s.partition)).size).toBe(1);
-      expect(await prisma.outbox_events.count({ where: { source, status: 'pending' } })).toBe(0);
+      expect(
+        await prisma.outbox_events.count({
+          where: { source, status: 'pending' },
+        })
+      ).toBe(0);
     } finally {
       await producer.disconnect();
       await collector.stop();
@@ -140,18 +162,31 @@ describe('outbox relay', () => {
         logLevel: logLevel.NOTHING,
       }).producer()
     );
-    const down = lib.createOutboxRelay({ source, producer: unreachable, redis, logger });
+    const down = lib.createOutboxRelay({
+      source,
+      producer: unreachable,
+      redis,
+      logger,
+    });
     await expect(down.publishPending()).rejects.toThrow();
 
     const waiting = await prisma.outbox_events.findMany({ where: { source } });
-    expect(waiting.map((e) => e.status)).toEqual(['pending', 'pending', 'pending']);
+    expect(waiting.map((e) => e.status)).toEqual([
+      'pending',
+      'pending',
+      'pending',
+    ]);
     expect(waiting.every((e) => e.attempts === 1 && e.lastError)).toBe(true);
 
     const producer = lib.createProducer();
     try {
       const up = lib.createOutboxRelay({ source, producer, redis, logger });
       expect(await up.publishPending()).toBe(3);
-      expect(await prisma.outbox_events.count({ where: { source, status: 'published' } })).toBe(3);
+      expect(
+        await prisma.outbox_events.count({
+          where: { source, status: 'published' },
+        })
+      ).toBe(3);
     } finally {
       await producer.disconnect();
     }
@@ -168,10 +203,14 @@ describe('outbox relay', () => {
     );
     try {
       const events = await addToOutbox(source, orderId, 20);
-      await until(() => collector.seen.filter((s) => s.key === orderId).length >= 20);
+      await until(
+        () => collector.seen.filter((s) => s.key === orderId).length >= 20
+      );
       // Give a second copy, if any, time to arrive.
       await new Promise((r) => setTimeout(r, 1500));
-      const ids = collector.seen.filter((s) => s.key === orderId).map((s) => s.event.id);
+      const ids = collector.seen
+        .filter((s) => s.key === orderId)
+        .map((s) => s.event.id);
       expect(ids).toEqual(events.map((e) => e.id));
     } finally {
       await Promise.all(relays.map((r) => r.stop()));
@@ -196,10 +235,16 @@ describe('consumers', () => {
       });
 
     // The same event delivered five times, partly at once.
-    const results = [...(await Promise.all([apply(), apply(), apply()])), await apply(), await apply()];
+    const results = [
+      ...(await Promise.all([apply(), apply(), apply()])),
+      await apply(),
+      await apply(),
+    ];
 
     expect(results.filter(Boolean)).toHaveLength(1);
-    const stats = await prisma.shop_daily_stats.findUnique({ where: { shopId_day: statsKey } });
+    const stats = await prisma.shop_daily_stats.findUnique({
+      where: { shopId_day: statsKey },
+    });
     expect(stats?.ordersPlaced).toBe(1);
   });
 
@@ -215,7 +260,9 @@ describe('consumers', () => {
 
     await expect(attempt).rejects.toMatchObject({ code: 'P2002' });
     // Not recorded, so the consumer's retry will run it again.
-    expect(await prisma.processed_events.count({ where: { eventId: event.id } })).toBe(0);
+    expect(
+      await prisma.processed_events.count({ where: { eventId: event.id } })
+    ).toBe(0);
   });
 
   it('dead-letters a message that keeps failing and goes on with the next one', async () => {
@@ -236,23 +283,35 @@ describe('consumers', () => {
       handlers: {
         OrderPlaced: async (event) => {
           if ((event.data as { orderId: string }).orderId !== orderId) return;
-          if ((event.data as { poison: boolean }).poison) throw new Error('cannot process this order');
+          if ((event.data as { poison: boolean }).poison)
+            throw new Error('cannot process this order');
           handled.push(event.id);
         },
       },
     });
 
     const dead: { value: string; headers: Record<string, string> }[] = [];
-    const dlqReader = new Kafka({ brokers: [process.env.KAFKA_BROKER!], logLevel: logLevel.NOTHING }).consumer({
+    const dlqReader = new Kafka({
+      brokers: [process.env.KAFKA_BROKER!],
+      logLevel: logLevel.NOTHING,
+    }).consumer({
       groupId: `dlq-reader-${randomUUID()}`,
     });
     await dlqReader.connect();
-    await dlqReader.subscribe({ topic: 'order-events.dlq', fromBeginning: true });
+    await dlqReader.subscribe({
+      topic: 'order-events.dlq',
+      fromBeginning: true,
+    });
     await dlqReader.run({
       eachMessage: async ({ message }) => {
         dead.push({
           value: message.value!.toString(),
-          headers: Object.fromEntries(Object.entries(message.headers ?? {}).map(([k, v]) => [k, String(v)])),
+          headers: Object.fromEntries(
+            Object.entries(message.headers ?? {}).map(([k, v]) => [
+              k,
+              String(v),
+            ])
+          ),
         });
       },
     });

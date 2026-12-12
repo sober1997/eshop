@@ -36,7 +36,13 @@ const expiry = scheduleOrderExpiry(logger);
 // Publishes the order events committed to the outbox. Kafka being down
 // does not stop checkout: events wait in the outbox until it is back.
 const producer = createProducer();
-const relay = startOutboxRelay({ source: SOURCE, producer, redis, logger, registry });
+const relay = startOutboxRelay({
+  source: SOURCE,
+  producer,
+  redis,
+  logger,
+  registry,
+});
 
 startServer(app, {
   port: config.PORT,

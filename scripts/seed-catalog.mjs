@@ -68,8 +68,27 @@ const catalog = {
     'Educational Toys': ['Puzzle', 'Building Blocks', 'Science Kit'],
   },
 };
-const adjectives = ['Warm', 'Waterproof', 'Lightweight', 'Durable', 'Compact', 'Classic', 'Premium', 'Eco', 'Wireless', 'Foldable'];
-const brands = ['Northpeak', 'Aurora', 'Kestrel', 'Lumen', 'Tidewater', 'Basalt', 'Juniper'];
+const adjectives = [
+  'Warm',
+  'Waterproof',
+  'Lightweight',
+  'Durable',
+  'Compact',
+  'Classic',
+  'Premium',
+  'Eco',
+  'Wireless',
+  'Foldable',
+];
+const brands = [
+  'Northpeak',
+  'Aurora',
+  'Kestrel',
+  'Lumen',
+  'Tidewater',
+  'Basalt',
+  'Juniper',
+];
 const colors = ['black', 'white', 'red', 'blue', 'green', 'grey'];
 const sizes = ['XS', 'S', 'M', 'L', 'XL'];
 
@@ -82,18 +101,29 @@ try {
     .toArray();
   const sellerIds = seededSellers.map((s) => s._id);
   const shopIds = (
-    await db.collection('shops').find({ sellerId: { $in: sellerIds } }, { projection: { _id: 1 } }).toArray()
+    await db
+      .collection('shops')
+      .find({ sellerId: { $in: sellerIds } }, { projection: { _id: 1 } })
+      .toArray()
   ).map((s) => s._id);
   const customerIds = (
-    await db.collection('users').find({ email: /@seed\.eshop\.test$/ }, { projection: { _id: 1 } }).toArray()
+    await db
+      .collection('users')
+      .find({ email: /@seed\.eshop\.test$/ }, { projection: { _id: 1 } })
+      .toArray()
   ).map((u) => u._id);
   const orderIds = (
-    await db.collection('orders').find({ userId: { $in: customerIds } }, { projection: { _id: 1 } }).toArray()
+    await db
+      .collection('orders')
+      .find({ userId: { $in: customerIds } }, { projection: { _id: 1 } })
+      .toArray()
   ).map((o) => o._id);
   await db.collection('shop_orders').deleteMany({ orderId: { $in: orderIds } });
   await db.collection('orders').deleteMany({ _id: { $in: orderIds } });
   await db.collection('users').deleteMany({ _id: { $in: customerIds } });
-  const removed = await db.collection('products').deleteMany({ slug: /^seed-/ });
+  const removed = await db
+    .collection('products')
+    .deleteMany({ slug: /^seed-/ });
   await db.collection('shops').deleteMany({ _id: { $in: shopIds } });
   await db.collection('sellers').deleteMany({ _id: { $in: sellerIds } });
   console.log(
@@ -141,7 +171,8 @@ try {
   const products = [];
   for (let i = 0; i < PRODUCTS; i++) {
     const shop = pick(shops);
-    const category = random() < 0.6 ? shop.category : pick(Object.keys(catalog));
+    const category =
+      random() < 0.6 ? shop.category : pick(Object.keys(catalog));
     const subCategory = pick(Object.keys(catalog[category]));
     const noun = pick(catalog[category][subCategory]);
     const adjective = pick(adjectives);
@@ -152,15 +183,26 @@ try {
     const isEvent = random() < 0.1;
     products.push({
       title: `${brand} ${adjective} ${noun}`,
-      slug: `seed-${i + 1}-${adjective}-${noun}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      slug: `seed-${i + 1}-${adjective}-${noun}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-'),
       category,
       subCategory,
       short_description: `A ${adjective.toLowerCase()} ${noun.toLowerCase()} by ${brand}.`,
       detailed_description: `<p>The ${brand} ${adjective} ${noun} is a seeded demo product.</p>`,
-      tags: [noun.toLowerCase(), adjective.toLowerCase(), category.toLowerCase()],
+      tags: [
+        noun.toLowerCase(),
+        adjective.toLowerCase(),
+        category.toLowerCase(),
+      ],
       brand,
-      colors: [pick(colors), pick(colors)].filter((c, j, all) => all.indexOf(c) === j),
-      sizes: category === 'Fashion' ? sizes.slice(0, 2 + Math.floor(random() * 4)) : [],
+      colors: [pick(colors), pick(colors)].filter(
+        (c, j, all) => all.indexOf(c) === j
+      ),
+      sizes:
+        category === 'Fashion'
+          ? sizes.slice(0, 2 + Math.floor(random() * 4))
+          : [],
       ...(isEvent && {
         starting_date: new Date(now - 86400000),
         ending_date: new Date(now + 7 * 86400000),
@@ -182,7 +224,9 @@ try {
     });
   }
   for (let i = 0; i < products.length; i += 1000) {
-    await db.collection('products').insertMany(products.slice(i, i + 1000), { ordered: false });
+    await db
+      .collection('products')
+      .insertMany(products.slice(i, i + 1000), { ordered: false });
   }
   console.log(`seeded ${SHOPS} shops and ${PRODUCTS} products`);
 
@@ -221,11 +265,26 @@ try {
     const status = finalStatus();
     const history = [{ status: 'PENDING', at: createdAt, by: 'customer' }];
     if (status === 'CANCELLED') {
-      history.push({ status: 'CANCELLED', at: minutes(createdAt, 30), by: 'system', reason: 'payment timeout' });
+      history.push({
+        status: 'CANCELLED',
+        at: minutes(createdAt, 30),
+        by: 'system',
+        reason: 'payment timeout',
+      });
     } else {
       history.push({ status: 'PAID', at: minutes(createdAt, 2), by: 'system' });
-      if (status !== 'PAID') history.push({ status: 'SHIPPED', at: minutes(createdAt, 1440), by: 'seller' });
-      if (status === 'DELIVERED') history.push({ status: 'DELIVERED', at: minutes(createdAt, 4320), by: 'seller' });
+      if (status !== 'PAID')
+        history.push({
+          status: 'SHIPPED',
+          at: minutes(createdAt, 1440),
+          by: 'seller',
+        });
+      if (status === 'DELIVERED')
+        history.push({
+          status: 'DELIVERED',
+          at: minutes(createdAt, 4320),
+          by: 'seller',
+        });
     }
     const updatedAt = history[history.length - 1].at;
 
@@ -237,7 +296,8 @@ try {
       const quantity = 1 + Math.floor(random() ** 3 * 3);
       const unitPriceCents = Math.round(product.sale_price * 100);
       const key = String(product.shopId);
-      if (!byShop.has(key)) byShop.set(key, { shopId: product.shopId, items: [] });
+      if (!byShop.has(key))
+        byShop.set(key, { shopId: product.shopId, items: [] });
       byShop.get(key).items.push({
         productId: product._id,
         title: product.title,
@@ -289,19 +349,27 @@ try {
       },
       idempotencyKey: `seed-order-${i + 1}`,
       expiresAt: minutes(createdAt, 30),
-      ...(status === 'CANCELLED' ? { cancelledAt: updatedAt } : { paidAt: history[1].at }),
+      ...(status === 'CANCELLED'
+        ? { cancelledAt: updatedAt }
+        : { paidAt: history[1].at }),
       history,
       createdAt,
       updatedAt,
     });
   }
   for (let i = 0; i < orders.length; i += 1000) {
-    await db.collection('orders').insertMany(orders.slice(i, i + 1000), { ordered: false });
+    await db
+      .collection('orders')
+      .insertMany(orders.slice(i, i + 1000), { ordered: false });
   }
   for (let i = 0; i < shopOrders.length; i += 1000) {
-    await db.collection('shop_orders').insertMany(shopOrders.slice(i, i + 1000), { ordered: false });
+    await db
+      .collection('shop_orders')
+      .insertMany(shopOrders.slice(i, i + 1000), { ordered: false });
   }
-  console.log(`seeded ${customers.length} customers, ${orders.length} orders (${shopOrders.length} shop orders)`);
+  console.log(
+    `seeded ${customers.length} customers, ${orders.length} orders (${shopOrders.length} shop orders)`
+  );
 } finally {
   await client.close();
 }

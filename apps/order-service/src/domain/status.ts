@@ -9,7 +9,13 @@
 // order shows the overall state: it is SHIPPED once every live shop order
 // has shipped and DELIVERED once every one is delivered.
 
-export const orderStatuses = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
+export const orderStatuses = [
+  'PENDING',
+  'PAID',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
+] as const;
 export type OrderStatus = (typeof orderStatuses)[number];
 
 const transitions: Record<OrderStatus, readonly OrderStatus[]> = {
@@ -29,7 +35,10 @@ export const sourcesOf = (to: OrderStatus): OrderStatus[] =>
   orderStatuses.filter((from) => canTransition(from, to));
 
 // The parent order's status after its shop orders changed.
-export const rollUp = (current: OrderStatus, shopStatuses: OrderStatus[]): OrderStatus => {
+export const rollUp = (
+  current: OrderStatus,
+  shopStatuses: OrderStatus[]
+): OrderStatus => {
   const live = shopStatuses.filter((s) => s !== 'CANCELLED');
   if (live.length === 0) return 'CANCELLED';
   if (live.every((s) => s === 'DELIVERED')) return 'DELIVERED';

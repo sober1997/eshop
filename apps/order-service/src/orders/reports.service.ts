@@ -13,13 +13,19 @@ export type CategorySales = {
 // shop orders created in [from, to). The $match runs on the
 // { status, createdAt } index; items are unwound because each shop order
 // can hold products of several categories.
-export const salesByCategory = async (from: Date, to: Date): Promise<CategorySales[]> => {
+export const salesByCategory = async (
+  from: Date,
+  to: Date
+): Promise<CategorySales[]> => {
   const rows = await prisma.shop_orders.aggregateRaw({
     pipeline: [
       {
         $match: {
           status: { $in: SOLD },
-          createdAt: { $gte: { $date: from.toISOString() }, $lt: { $date: to.toISOString() } },
+          createdAt: {
+            $gte: { $date: from.toISOString() },
+            $lt: { $date: to.toISOString() },
+          },
         },
       },
       { $unwind: '$items' },

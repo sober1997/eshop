@@ -39,13 +39,21 @@ afterAll(async () => {
 });
 
 // Delivers an event three times, two of them at once.
-const deliverRepeatedly = async (event: EventEnvelope, apply: (tx: Tx) => Promise<void>) => {
-  await Promise.all([processOnce('analytics', event.id, apply), processOnce('analytics', event.id, apply)]);
+const deliverRepeatedly = async (
+  event: EventEnvelope,
+  apply: (tx: Tx) => Promise<void>
+) => {
+  await Promise.all([
+    processOnce('analytics', event.id, apply),
+    processOnce('analytics', event.id, apply),
+  ]);
   await processOnce('analytics', event.id, apply);
 };
 
 const statsOf = (shopId: string, day: string) =>
-  db.collection('shop_daily_stats').findOne({ shopId: new ObjectId(shopId), day });
+  db
+    .collection('shop_daily_stats')
+    .findOne({ shopId: new ObjectId(shopId), day });
 
 describe('shop daily stats', () => {
   const shopA = new ObjectId().toString();
@@ -53,8 +61,20 @@ describe('shop daily stats', () => {
   const productA = new ObjectId().toString();
   const productB = new ObjectId().toString();
   const lines = [
-    { productId: productA, shopId: shopA, category: 'Fashion', quantity: 2, totalCents: 2000 },
-    { productId: productB, shopId: shopB, category: 'Toys', quantity: 1, totalCents: 1500 },
+    {
+      productId: productA,
+      shopId: shopA,
+      category: 'Fashion',
+      quantity: 2,
+      totalCents: 2000,
+    },
+    {
+      productId: productB,
+      shopId: shopB,
+      category: 'Toys',
+      quantity: 1,
+      totalCents: 1500,
+    },
   ];
   const shopOrders = [
     { shopOrderId: new ObjectId().toString(), shopId: shopA, totalCents: 2000 },
@@ -63,31 +83,97 @@ describe('shop daily stats', () => {
 
   it('counts placed, paid and cancelled orders per shop and day, once per event', async () => {
     const orderId = randomUUID();
-    const placed = { ...envelope('OrderPlaced', { orderId, userId: 'u', totalCents: 3500, currency: 'usd', expiresAt: '', shopOrders, lines }), occurredAt: '2026-12-10T23:59:00.000Z' };
-    const paid = envelope('OrderPaid', { orderId, userId: 'u', totalCents: 3500, currency: 'usd', paidAt: '2026-12-11T00:01:00.000Z', shopOrders, lines });
+    const placed = {
+      ...envelope('OrderPlaced', {
+        orderId,
+        userId: 'u',
+        totalCents: 3500,
+        currency: 'usd',
+        expiresAt: '',
+        shopOrders,
+        lines,
+      }),
+      occurredAt: '2026-12-10T23:59:00.000Z',
+    };
+    const paid = envelope('OrderPaid', {
+      orderId,
+      userId: 'u',
+      totalCents: 3500,
+      currency: 'usd',
+      paidAt: '2026-12-11T00:01:00.000Z',
+      shopOrders,
+      lines,
+    });
 
-    await deliverRepeatedly(placed, (tx) => sales.onOrderPlaced(tx, placed.data, placed.occurredAt));
+    await deliverRepeatedly(placed, (tx) =>
+      sales.onOrderPlaced(tx, placed.data, placed.occurredAt)
+    );
     await deliverRepeatedly(paid, (tx) => sales.onOrderPaid(tx, paid.data));
 
     // Placed late on the 10th, paid early on the 11th (UTC).
-    expect(await statsOf(shopA, '2026-12-10')).toMatchObject({ ordersPlaced: 1, unitsOrdered: 2, grossCents: 2000 });
-    expect(await statsOf(shopB, '2026-12-10')).toMatchObject({ ordersPlaced: 1, unitsOrdered: 1, grossCents: 1500 });
-    expect(await statsOf(shopA, '2026-12-11')).toMatchObject({ ordersPaid: 1, revenueCents: 2000 });
-    expect(await statsOf(shopB, '2026-12-11')).toMatchObject({ ordersPaid: 1, revenueCents: 1500 });
-    expect(await db.collection('productAnalytics').findOne({ productId: new ObjectId(productA) })).toMatchObject({ purchases: 2 });
+    expect(await statsOf(shopA, '2026-12-10')).toMatchObject({
+      ordersPlaced: 1,
+      unitsOrdered: 2,
+      grossCents: 2000,
+    });
+    expect(await statsOf(shopB, '2026-12-10')).toMatchObject({
+      ordersPlaced: 1,
+      unitsOrdered: 1,
+      grossCents: 1500,
+    });
+    expect(await statsOf(shopA, '2026-12-11')).toMatchObject({
+      ordersPaid: 1,
+      revenueCents: 2000,
+    });
+    expect(await statsOf(shopB, '2026-12-11')).toMatchObject({
+      ordersPaid: 1,
+      revenueCents: 1500,
+    });
+    expect(
+      await db
+        .collection('productAnalytics')
+        .findOne({ productId: new ObjectId(productA) })
+    ).toMatchObject({ purchases: 2 });
 
-    const cancelled = { ...envelope('OrderCancelled', { orderId: randomUUID(), userId: 'u', reason: 'payment timeout', by: 'system', lines }), occurredAt: '2026-12-11T10:00:00.000Z' };
-    await deliverRepeatedly(cancelled, (tx) => sales.onOrderCancelled(tx, cancelled.data, cancelled.occurredAt));
-    expect(await statsOf(shopA, '2026-12-11')).toMatchObject({ ordersCancelled: 1 });
+    const cancelled = {
+      ...envelope('OrderCancelled', {
+        orderId: randomUUID(),
+        userId: 'u',
+        reason: 'payment timeout',
+        by: 'system',
+        lines,
+      }),
+      occurredAt: '2026-12-11T10:00:00.000Z',
+    };
+    await deliverRepeatedly(cancelled, (tx) =>
+      sales.onOrderCancelled(tx, cancelled.data, cancelled.occurredAt)
+    );
+    expect(await statsOf(shopA, '2026-12-11')).toMatchObject({
+      ordersCancelled: 1,
+    });
   });
 
   it('keeps exact totals when many orders for one shop are applied at once', async () => {
     const shop = new ObjectId().toString();
     const events = Array.from({ length: 30 }, () =>
       envelope('OrderPlaced', {
-        orderId: randomUUID(), userId: 'u', totalCents: 100, currency: 'usd', expiresAt: '',
-        shopOrders: [{ shopOrderId: randomUUID(), shopId: shop, totalCents: 100 }],
-        lines: [{ productId: productA, shopId: shop, category: 'Fashion', quantity: 1, totalCents: 100 }],
+        orderId: randomUUID(),
+        userId: 'u',
+        totalCents: 100,
+        currency: 'usd',
+        expiresAt: '',
+        shopOrders: [
+          { shopOrderId: randomUUID(), shopId: shop, totalCents: 100 },
+        ],
+        lines: [
+          {
+            productId: productA,
+            shopId: shop,
+            category: 'Fashion',
+            quantity: 1,
+            totalCents: 100,
+          },
+        ],
       })
     );
     // Several consumers at once: the first inserts of the day's row race,
@@ -96,7 +182,9 @@ describe('shop daily stats', () => {
     const applyWithRetry = async (event: (typeof events)[number]) => {
       for (let attempt = 1; ; attempt++) {
         try {
-          return await processOnce('analytics', event.id, (tx) => sales.onOrderPlaced(tx, event.data, event.occurredAt));
+          return await processOnce('analytics', event.id, (tx) =>
+            sales.onOrderPlaced(tx, event.data, event.occurredAt)
+          );
         } catch (error) {
           if (attempt >= 5) throw error;
         }
@@ -104,7 +192,11 @@ describe('shop daily stats', () => {
     };
     await Promise.all(events.map(applyWithRetry));
 
-    expect(await statsOf(shop, day)).toMatchObject({ ordersPlaced: 30, unitsOrdered: 30, grossCents: 3000 });
+    expect(await statsOf(shop, day)).toMatchObject({
+      ordersPlaced: 30,
+      unitsOrdered: 30,
+      grossCents: 3000,
+    });
   });
 });
 
@@ -112,18 +204,39 @@ describe('activity analytics', () => {
   it('counts a view and a cart add once each, and a removal undoes the add', async () => {
     const userId = new ObjectId().toString();
     const productId = new ObjectId().toString();
-    const send = (action: 'product_view' | 'add_to_cart' | 'remove_from_cart') => {
-      const event = envelope('UserActivity', { action, userId, productId, country: 'US' });
-      return deliverRepeatedly(event, (tx) => activity.recordActivity(tx, event.data));
+    const send = (
+      action: 'product_view' | 'add_to_cart' | 'remove_from_cart'
+    ) => {
+      const event = envelope('UserActivity', {
+        action,
+        userId,
+        productId,
+        country: 'US',
+      });
+      return deliverRepeatedly(event, (tx) =>
+        activity.recordActivity(tx, event.data)
+      );
     };
 
     await send('product_view');
     await send('add_to_cart');
-    expect(await db.collection('productAnalytics').findOne({ productId: new ObjectId(productId) })).toMatchObject({ views: 1, cartAdds: 1 });
+    expect(
+      await db
+        .collection('productAnalytics')
+        .findOne({ productId: new ObjectId(productId) })
+    ).toMatchObject({ views: 1, cartAdds: 1 });
 
     await send('remove_from_cart');
-    expect(await db.collection('productAnalytics').findOne({ productId: new ObjectId(productId) })).toMatchObject({ views: 1, cartAdds: 0 });
-    const user = await db.collection('userAnalytics').findOne({ userId: new ObjectId(userId) });
-    expect(user?.actions.map((a: { action: string }) => a.action)).toEqual(['product_view']);
+    expect(
+      await db
+        .collection('productAnalytics')
+        .findOne({ productId: new ObjectId(productId) })
+    ).toMatchObject({ views: 1, cartAdds: 0 });
+    const user = await db
+      .collection('userAnalytics')
+      .findOne({ userId: new ObjectId(userId) });
+    expect(user?.actions.map((a: { action: string }) => a.action)).toEqual([
+      'product_view',
+    ]);
   });
 });

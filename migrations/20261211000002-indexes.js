@@ -75,7 +75,12 @@ const indexes = {
     // text index, so it covers every searched field; weights rank a title
     // match above a tag, brand or description match.
     {
-      key: { title: 'text', tags: 'text', brand: 'text', short_description: 'text' },
+      key: {
+        title: 'text',
+        tags: 'text',
+        brand: 'text',
+        short_description: 'text',
+      },
       name: 'products_text_search',
       weights: { title: 10, tags: 5, brand: 3, short_description: 1 },
       default_language: 'english',

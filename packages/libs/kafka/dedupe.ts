@@ -6,7 +6,8 @@ import { inTransaction, type Tx } from '../prisma/transaction';
 // a no-op by recording the event id in processed_events, unique per
 // (consumer, eventId).
 
-const isUniqueViolation = (error: unknown) => (error as { code?: string })?.code === 'P2002';
+const isUniqueViolation = (error: unknown) =>
+  (error as { code?: string })?.code === 'P2002';
 
 const alreadyProcessed = async (consumer: string, eventId: string) =>
   Boolean(
@@ -34,7 +35,8 @@ export const processOnce = async (
     // A unique violation can also come from the work itself (two upserts
     // racing to create the same row). Only a recorded id means "seen";
     // anything else is rethrown so the consumer retries the event.
-    if (isUniqueViolation(error) && (await alreadyProcessed(consumer, eventId))) return false;
+    if (isUniqueViolation(error) && (await alreadyProcessed(consumer, eventId)))
+      return false;
     throw error;
   }
 };

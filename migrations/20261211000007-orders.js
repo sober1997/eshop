@@ -11,13 +11,26 @@ const cents = { bsonType: ['int', 'long'], minimum: 0 };
 const historyEntry = {
   bsonType: 'object',
   required: ['status', 'at', 'by'],
-  properties: { status: { enum: statuses }, at: { bsonType: 'date' }, by: { bsonType: 'string' } },
+  properties: {
+    status: { enum: statuses },
+    at: { bsonType: 'date' },
+    by: { bsonType: 'string' },
+  },
 };
 
 const validators = {
   orders: {
     bsonType: 'object',
-    required: ['userId', 'status', 'subtotalCents', 'discountCents', 'totalCents', 'idempotencyKey', 'expiresAt', 'shippingAddress'],
+    required: [
+      'userId',
+      'status',
+      'subtotalCents',
+      'discountCents',
+      'totalCents',
+      'idempotencyKey',
+      'expiresAt',
+      'shippingAddress',
+    ],
     properties: {
       userId: { bsonType: 'objectId' },
       status: { enum: statuses },
@@ -32,7 +45,16 @@ const validators = {
   },
   shop_orders: {
     bsonType: 'object',
-    required: ['orderId', 'shopId', 'userId', 'status', 'items', 'subtotalCents', 'discountCents', 'totalCents'],
+    required: [
+      'orderId',
+      'shopId',
+      'userId',
+      'status',
+      'items',
+      'subtotalCents',
+      'discountCents',
+      'totalCents',
+    ],
     properties: {
       orderId: { bsonType: 'objectId' },
       shopId: { bsonType: 'objectId' },
@@ -46,7 +68,13 @@ const validators = {
         minItems: 1,
         items: {
           bsonType: 'object',
-          required: ['productId', 'title', 'unitPriceCents', 'quantity', 'totalCents'],
+          required: [
+            'productId',
+            'title',
+            'unitPriceCents',
+            'quantity',
+            'totalCents',
+          ],
           properties: {
             productId: { bsonType: 'objectId' },
             unitPriceCents: cents,
@@ -63,7 +91,11 @@ const validators = {
 const indexes = {
   orders: [
     // Prisma's name, so findUnique({ userId_idempotencyKey }) matches it.
-    { key: { userId: 1, idempotencyKey: 1 }, name: 'orders_userId_idempotencyKey_key', unique: true },
+    {
+      key: { userId: 1, idempotencyKey: 1 },
+      name: 'orders_userId_idempotencyKey_key',
+      unique: true,
+    },
     // A customer's order history, newest first.
     { key: { userId: 1, createdAt: -1, _id: -1 }, name: 'orders_by_user' },
     // Admin list, optionally by status.
@@ -76,7 +108,10 @@ const indexes = {
     { key: { orderId: 1 }, name: 'shop_orders_by_order' },
     // A vendor's orders, newest first, optionally by status.
     { key: { shopId: 1, createdAt: -1, _id: -1 }, name: 'shop_orders_by_shop' },
-    { key: { shopId: 1, status: 1, createdAt: -1, _id: -1 }, name: 'shop_orders_by_shop_status' },
+    {
+      key: { shopId: 1, status: 1, createdAt: -1, _id: -1 },
+      name: 'shop_orders_by_shop_status',
+    },
     // Sales reports over a date range.
     { key: { status: 1, createdAt: -1 }, name: 'shop_orders_by_status_date' },
   ],
@@ -89,12 +124,20 @@ const indexes = {
       partialFilterExpression: { status: 'pending' },
     },
     // Published events are deleted after 7 days.
-    { key: { publishedAt: 1 }, name: 'outbox_published_ttl', expireAfterSeconds: 7 * 24 * 60 * 60 },
+    {
+      key: { publishedAt: 1 },
+      name: 'outbox_published_ttl',
+      expireAfterSeconds: 7 * 24 * 60 * 60,
+    },
   ],
 };
 
 const ensureCollection = async (db, name, validator) => {
-  const options = { validator: { $jsonSchema: validator }, validationLevel: 'moderate', validationAction: 'error' };
+  const options = {
+    validator: { $jsonSchema: validator },
+    validationLevel: 'moderate',
+    validationAction: 'error',
+  };
   const exists = await db.listCollections({ name }).hasNext();
   if (exists) await db.command({ collMod: name, ...options });
   else await db.createCollection(name, options);
@@ -126,7 +169,11 @@ module.exports = {
     }
     for (const name of Object.keys(validators)) {
       if (await db.listCollections({ name }).hasNext()) {
-        await db.command({ collMod: name, validator: {}, validationLevel: 'off' });
+        await db.command({
+          collMod: name,
+          validator: {},
+          validationLevel: 'off',
+        });
       }
     }
   },

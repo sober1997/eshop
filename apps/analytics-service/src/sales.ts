@@ -1,4 +1,9 @@
-import type { OrderCancelled, OrderLine, OrderPaid, OrderPlaced } from '@packages/libs/events';
+import type {
+  OrderCancelled,
+  OrderLine,
+  OrderPaid,
+  OrderPlaced,
+} from '@packages/libs/events';
 import type { Tx } from '@packages/libs/prisma/transaction';
 
 // Per-shop daily sales from order events. Each handler runs inside
@@ -12,7 +17,8 @@ export const utcDay = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 // Units ordered per shop, from an order's lines.
 export const unitsByShop = (lines: OrderLine[]) => {
   const units = new Map<string, number>();
-  for (const line of lines) units.set(line.shopId, (units.get(line.shopId) ?? 0) + line.quantity);
+  for (const line of lines)
+    units.set(line.shopId, (units.get(line.shopId) ?? 0) + line.quantity);
   return units;
 };
 
@@ -29,10 +35,16 @@ const bump = (tx: Tx, shopId: string, day: string, counters: Counters) =>
   tx.shop_daily_stats.upsert({
     where: { shopId_day: { shopId, day } },
     create: { shopId, day, ...counters },
-    update: Object.fromEntries(Object.entries(counters).map(([k, v]) => [k, { increment: v }])),
+    update: Object.fromEntries(
+      Object.entries(counters).map(([k, v]) => [k, { increment: v }])
+    ),
   });
 
-export const onOrderPlaced = async (tx: Tx, data: OrderPlaced, occurredAt: string) => {
+export const onOrderPlaced = async (
+  tx: Tx,
+  data: OrderPlaced,
+  occurredAt: string
+) => {
   const day = utcDay(occurredAt);
   const units = unitsByShop(data.lines);
   for (const shopOrder of data.shopOrders) {
@@ -47,18 +59,29 @@ export const onOrderPlaced = async (tx: Tx, data: OrderPlaced, occurredAt: strin
 export const onOrderPaid = async (tx: Tx, data: OrderPaid) => {
   const day = utcDay(data.paidAt);
   for (const shopOrder of data.shopOrders) {
-    await bump(tx, shopOrder.shopId, day, { ordersPaid: 1, revenueCents: shopOrder.totalCents });
+    await bump(tx, shopOrder.shopId, day, {
+      ordersPaid: 1,
+      revenueCents: shopOrder.totalCents,
+    });
   }
   for (const line of data.lines) {
     await tx.productAnalytics.upsert({
       where: { productId: line.productId },
-      create: { productId: line.productId, shopId: line.shopId, purchases: line.quantity },
+      create: {
+        productId: line.productId,
+        shopId: line.shopId,
+        purchases: line.quantity,
+      },
       update: { purchases: { increment: line.quantity } },
     });
   }
 };
 
-export const onOrderCancelled = async (tx: Tx, data: OrderCancelled, occurredAt: string) => {
+export const onOrderCancelled = async (
+  tx: Tx,
+  data: OrderCancelled,
+  occurredAt: string
+) => {
   const day = utcDay(occurredAt);
   for (const shopId of unitsByShop(data.lines).keys()) {
     await bump(tx, shopId, day, { ordersCancelled: 1 });

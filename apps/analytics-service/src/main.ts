@@ -1,11 +1,25 @@
 import { z } from 'zod';
 import { httpEnv, kafkaEnv, loadEnv, mongoEnv } from '@packages/libs/config';
-import type { OrderCancelled, OrderPaid, OrderPlaced, UserActivity } from '@packages/libs/events';
+import type {
+  OrderCancelled,
+  OrderPaid,
+  OrderPlaced,
+  UserActivity,
+} from '@packages/libs/events';
 import { topics } from '@packages/libs/events';
-import { createProducer, keepConsumerRunning, processOnce, type EventHandler } from '@packages/libs/kafka';
+import {
+  createProducer,
+  keepConsumerRunning,
+  processOnce,
+  type EventHandler,
+} from '@packages/libs/kafka';
 import prisma from '@packages/libs/prisma';
 import type { Tx } from '@packages/libs/prisma/transaction';
-import { createServiceApp, finishServiceApp, startServer } from '@packages/libs/service/app';
+import {
+  createServiceApp,
+  finishServiceApp,
+  startServer,
+} from '@packages/libs/service/app';
 import { recordActivity } from './activity';
 import { onOrderCancelled, onOrderPaid, onOrderPlaced } from './sales';
 
@@ -23,9 +37,13 @@ const CONSUMER = 'analytics';
 // Applies an event's effect and records it as processed in one
 // transaction, so a redelivered event is skipped.
 const once =
-  <T>(apply: (tx: Tx, data: T, occurredAt: string) => Promise<void>): EventHandler =>
+  <T>(
+    apply: (tx: Tx, data: T, occurredAt: string) => Promise<void>
+  ): EventHandler =>
   async (event, { logger }) => {
-    const applied = await processOnce(CONSUMER, event.id, (tx) => apply(tx, event.data as T, event.occurredAt));
+    const applied = await processOnce(CONSUMER, event.id, (tx) =>
+      apply(tx, event.data as T, event.occurredAt)
+    );
     if (!applied) logger.debug('event already processed');
   };
 
@@ -44,7 +62,8 @@ const { app, logger, registry } = createServiceApp({
   readinessChecks: {
     mongodb: () => prisma.$runCommandRaw({ ping: 1 }),
     kafka: async () => {
-      if (!consumer.ready()) throw new Error('consumer has not joined its group');
+      if (!consumer.ready())
+        throw new Error('consumer has not joined its group');
     },
   },
 });

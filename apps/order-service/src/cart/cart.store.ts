@@ -35,7 +35,9 @@ export const createCartStore = (redis: Redis) => ({
     if (!existing && (await redis.hlen(key)) >= MAX_CART_LINES) {
       return { ok: false as const, reason: 'CART_FULL' as const };
     }
-    const addedAt = existing ? JSON.parse(existing).addedAt : new Date().toISOString();
+    const addedAt = existing
+      ? JSON.parse(existing).addedAt
+      : new Date().toISOString();
     const { productId, ...value } = entry;
     await redis
       .multi()

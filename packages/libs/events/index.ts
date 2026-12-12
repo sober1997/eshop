@@ -74,7 +74,11 @@ export type OrderLine = {
   totalCents: number;
 };
 
-type ShopOrderTotal = { shopOrderId: string; shopId: string; totalCents: number };
+type ShopOrderTotal = {
+  shopOrderId: string;
+  shopId: string;
+  totalCents: number;
+};
 
 export type OrderPlaced = {
   orderId: string;

@@ -45,9 +45,13 @@ const loadCoupon = async (code: string): Promise<Coupon> => {
     where: { discountCode: code.trim().toUpperCase() },
   });
   const shop = row
-    ? await prisma.shops.findUnique({ where: { sellerId: row.sellerId }, select: { id: true } })
+    ? await prisma.shops.findUnique({
+        where: { sellerId: row.sellerId },
+        select: { id: true },
+      })
     : null;
-  if (!row || !shop) throw new AppError('Unknown coupon code', 400, 'INVALID_COUPON');
+  if (!row || !shop)
+    throw new AppError('Unknown coupon code', 400, 'INVALID_COUPON');
   return {
     id: row.id,
     code: row.discountCode,
@@ -62,15 +66,30 @@ const loadCoupon = async (code: string): Promise<Coupon> => {
 const stockError = async (productId: string, quantity: number) => {
   const current = (await loadProducts([productId])).get(productId);
   if (!current || current.isDeleted) {
-    return new AppError('A product in your cart is no longer available', 409, 'PRODUCT_UNAVAILABLE', { productId });
+    return new AppError(
+      'A product in your cart is no longer available',
+      409,
+      'PRODUCT_UNAVAILABLE',
+      { productId }
+    );
   }
   if (current.stock < quantity) {
-    return new AppError('Not enough stock for a product in your cart', 409, 'INSUFFICIENT_STOCK', {
-      productId,
-      available: current.stock,
-    });
+    return new AppError(
+      'Not enough stock for a product in your cart',
+      409,
+      'INSUFFICIENT_STOCK',
+      {
+        productId,
+        available: current.stock,
+      }
+    );
   }
-  return new AppError('A price changed; review your cart and try again', 409, 'PRICE_CHANGED', { productId });
+  return new AppError(
+    'A price changed; review your cart and try again',
+    409,
+    'PRICE_CHANGED',
+    { productId }
+  );
 };
 
 // Places an order from the customer's cart.
@@ -93,7 +112,8 @@ export const placeOrder = async (input: PlaceOrderInput) => {
   if (existing) return { order: existing, created: false };
 
   const entries = await cartStore.list(userId);
-  if (entries.length === 0) throw new AppError('Your cart is empty', 409, 'CART_EMPTY');
+  if (entries.length === 0)
+    throw new AppError('Your cart is empty', 409, 'CART_EMPTY');
 
   const products = await loadProducts(entries.map((e) => e.productId));
   const unavailable = entries.filter((e) => {
@@ -101,9 +121,14 @@ export const placeOrder = async (input: PlaceOrderInput) => {
     return !product || product.isDeleted || product.stock < e.quantity;
   });
   if (unavailable.length > 0) {
-    throw new AppError('Some products in your cart cannot be bought', 409, 'CART_INVALID', {
-      productIds: unavailable.map((e) => e.productId),
-    });
+    throw new AppError(
+      'Some products in your cart cannot be bought',
+      409,
+      'CART_INVALID',
+      {
+        productIds: unavailable.map((e) => e.productId),
+      }
+    );
   }
 
   const lines: CartLine[] = entries.map((e) => ({
@@ -112,10 +137,14 @@ export const placeOrder = async (input: PlaceOrderInput) => {
     color: e.color,
     size: e.size,
   }));
-  const coupon = input.couponCode ? await loadCoupon(input.couponCode) : undefined;
+  const coupon = input.couponCode
+    ? await loadCoupon(input.couponCode)
+    : undefined;
   const priced = priceOrder(lines, coupon);
   if (coupon && !priced.couponApplied) {
-    throw new ValidationError('The coupon does not apply to anything in your cart');
+    throw new ValidationError(
+      'The coupon does not apply to anything in your cart'
+    );
   }
 
   const now = new Date();
@@ -160,7 +189,9 @@ export const placeOrder = async (input: PlaceOrderInput) => {
               subtotalCents: shop.subtotalCents,
               discountCents: shop.discountCents,
               totalCents: shop.totalCents,
-              history: [{ status: 'PENDING' as const, at: now, by: 'customer' }],
+              history: [
+                { status: 'PENDING' as const, at: now, by: 'customer' },
+              ],
             })),
           },
         },
@@ -188,7 +219,9 @@ export const placeOrder = async (input: PlaceOrderInput) => {
           }))
         ),
       };
-      await tx.outbox_events.create({ data: orderEvent(created.id, 'OrderPlaced', event) });
+      await tx.outbox_events.create({
+        data: orderEvent(created.id, 'OrderPlaced', event),
+      });
       return created;
     });
   } catch (error) {

@@ -8,19 +8,30 @@ const logger = pino({ level: 'silent' });
 const message = (value: unknown, offset = '7'): KafkaMessage =>
   ({
     key: Buffer.from('order-1'),
-    value: Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)),
+    value: Buffer.from(
+      typeof value === 'string' ? value : JSON.stringify(value)
+    ),
     offset,
     headers: { 'event-type': 'OrderPlaced' },
     timestamp: '0',
     attributes: 0,
-  }) as KafkaMessage;
+  } as KafkaMessage);
 
 const setup = (handler?: ProcessDeps['handlers']['OrderPlaced']) => {
-  const sent: { topic: string; messages: { key?: unknown; value?: unknown; headers?: Record<string, unknown> }[] }[] = [];
+  const sent: {
+    topic: string;
+    messages: {
+      key?: unknown;
+      value?: unknown;
+      headers?: Record<string, unknown>;
+    }[];
+  }[] = [];
   const deps: ProcessDeps = {
     groupId: 'test-group',
     handlers: handler ? { OrderPlaced: handler } : {},
-    producer: { send: async (topic, messages) => void sent.push({ topic, messages }) },
+    producer: {
+      send: async (topic, messages) => void sent.push({ topic, messages }),
+    },
     logger,
     retry: { attempts: 3, initialMs: 1, maxMs: 1 },
     sleep: async () => undefined,
@@ -28,7 +39,11 @@ const setup = (handler?: ProcessDeps['handlers']['OrderPlaced']) => {
   return { deps, sent };
 };
 
-const input = (msg: KafkaMessage) => ({ topic: 'order-events', partition: 2, message: msg });
+const input = (msg: KafkaMessage) => ({
+  topic: 'order-events',
+  partition: 2,
+  message: msg,
+});
 
 describe('processMessage', () => {
   it('passes the event and its context to the handler for its type', async () => {
@@ -37,13 +52,23 @@ describe('processMessage', () => {
     const event = envelope('OrderPlaced', { orderId: 'order-1' });
 
     expect(await processMessage(deps, input(message(event)))).toBe('ok');
-    expect(handler).toHaveBeenCalledWith(event, expect.objectContaining({ topic: 'order-events', partition: 2, offset: '7', key: 'order-1' }));
+    expect(handler).toHaveBeenCalledWith(
+      event,
+      expect.objectContaining({
+        topic: 'order-events',
+        partition: 2,
+        offset: '7',
+        key: 'order-1',
+      })
+    );
     expect(sent).toEqual([]);
   });
 
   it('ignores event types it has no handler for', async () => {
     const { deps, sent } = setup();
-    expect(await processMessage(deps, input(message(envelope('OrderPaid', {}))))).toBe('ignored');
+    expect(
+      await processMessage(deps, input(message(envelope('OrderPaid', {}))))
+    ).toBe('ignored');
     expect(sent).toEqual([]);
   });
 
@@ -54,7 +79,9 @@ describe('processMessage', () => {
       .mockResolvedValueOnce(undefined);
     const { deps, sent } = setup(handler);
 
-    expect(await processMessage(deps, input(message(envelope('OrderPlaced', {}))))).toBe('ok');
+    expect(
+      await processMessage(deps, input(message(envelope('OrderPlaced', {}))))
+    ).toBe('ok');
     expect(handler).toHaveBeenCalledTimes(2);
     expect(sent).toEqual([]);
   });
@@ -85,16 +112,27 @@ describe('processMessage', () => {
     const handler = jest.fn();
     const { deps, sent } = setup(handler);
 
-    expect(await processMessage(deps, input(message('{not json')))).toBe('invalid');
-    expect(await processMessage(deps, input(message({ hello: 'world' })))).toBe('invalid');
+    expect(await processMessage(deps, input(message('{not json')))).toBe(
+      'invalid'
+    );
+    expect(await processMessage(deps, input(message({ hello: 'world' })))).toBe(
+      'invalid'
+    );
     expect(handler).not.toHaveBeenCalled();
-    expect(sent.map((s) => s.topic)).toEqual(['order-events.dlq', 'order-events.dlq']);
+    expect(sent.map((s) => s.topic)).toEqual([
+      'order-events.dlq',
+      'order-events.dlq',
+    ]);
   });
 
   it('fails (so the offset is not committed) when the dead-letter topic is unreachable', async () => {
     const { deps } = setup(jest.fn().mockRejectedValue(new Error('boom')));
-    deps.producer = { send: async () => Promise.reject(new Error('kafka down')) };
+    deps.producer = {
+      send: async () => Promise.reject(new Error('kafka down')),
+    };
 
-    await expect(processMessage(deps, input(message(envelope('OrderPlaced', {}))))).rejects.toThrow('kafka down');
+    await expect(
+      processMessage(deps, input(message(envelope('OrderPlaced', {}))))
+    ).rejects.toThrow('kafka down');
   });
 });

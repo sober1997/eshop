@@ -7,7 +7,12 @@ const id = z.string().meta({ example: '6b1c007e002870c008cce088' });
 const timestamp = z.string().meta({ format: 'date-time' });
 const cents = z.number().int().meta({ description: 'Amount in cents' });
 const status = z.enum(orderStatuses);
-const change = z.object({ status, at: timestamp, by: z.string(), reason: z.string().nullable() });
+const change = z.object({
+  status,
+  at: timestamp,
+  by: z.string(),
+  reason: z.string().nullable(),
+});
 
 const item = z.object({
   productId: id,
@@ -60,7 +65,9 @@ export const order = z.object({
   itemCount: z.number().int(),
   couponCode: z.string().nullable(),
   shippingAddress: address,
-  expiresAt: timestamp.meta({ description: 'Cancelled automatically if unpaid by then' }),
+  expiresAt: timestamp.meta({
+    description: 'Cancelled automatically if unpaid by then',
+  }),
   paidAt: timestamp.nullable(),
   cancelledAt: timestamp.nullable(),
   history: z.array(change),

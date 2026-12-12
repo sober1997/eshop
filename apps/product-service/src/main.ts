@@ -21,7 +21,10 @@ import { api, router } from './routes';
 import { buildOpenApi, serveDocs } from '@packages/libs/service/api';
 import { scheduleCleanup } from './jobs/cleanup.job';
 import { storages } from './services/storage';
-import { CONSUMER, createInventoryHandlers } from './inventory/inventory.handlers';
+import {
+  CONSUMER,
+  createInventoryHandlers,
+} from './inventory/inventory.handlers';
 
 const config = loadEnv({
   ...httpEnv,
@@ -59,13 +62,16 @@ serveDocs(
     description: 'Products, categories, shops, images and discount codes.',
     basePath: '/api/v1',
     tags: [
-    { name: 'Catalog', description: 'Public product listing, search and details' },
-    { name: 'Products', description: 'Creating and changing products' },
-    { name: 'Images', description: 'Product image uploads' },
-    { name: 'Shops' },
-    { name: 'Seller', description: "The signed-in seller's own data" },
-    { name: 'Admin' },
-  ],
+      {
+        name: 'Catalog',
+        description: 'Public product listing, search and details',
+      },
+      { name: 'Products', description: 'Creating and changing products' },
+      { name: 'Images', description: 'Product image uploads' },
+      { name: 'Shops' },
+      { name: 'Seller', description: "The signed-in seller's own data" },
+      { name: 'Admin' },
+    ],
   })
 );
 
@@ -82,7 +88,11 @@ const producer = createProducer();
 const inventory = keepConsumerRunning({
   groupId: CONSUMER,
   topics: [topics.orders],
-  handlers: createInventoryHandlers({ producer, redis, lowStockThreshold: config.LOW_STOCK_THRESHOLD }),
+  handlers: createInventoryHandlers({
+    producer,
+    redis,
+    lowStockThreshold: config.LOW_STOCK_THRESHOLD,
+  }),
   producer,
   logger,
   registry,

@@ -1,7 +1,15 @@
 import prisma from '@packages/libs/prisma';
 import { AppError, NotFoundError } from '@packages/error-handler';
-import type { OrderCancelled, ShopOrderStatusChanged } from '@packages/libs/events';
-import { canTransition, rollUp, sourcesOf, type OrderStatus } from '../domain/status';
+import type {
+  OrderCancelled,
+  ShopOrderStatusChanged,
+} from '@packages/libs/events';
+import {
+  canTransition,
+  rollUp,
+  sourcesOf,
+  type OrderStatus,
+} from '../domain/status';
 import { inTransaction } from '@packages/libs/prisma/transaction';
 import { orderEvent } from './events';
 import { orderInclude, shopOrderInclude } from './order.view';
@@ -13,7 +21,12 @@ export type Actor =
   | { role: 'system' };
 
 const invalidTransition = (from: string, to: string) =>
-  new AppError(`An order that is ${from} cannot become ${to}`, 409, 'INVALID_TRANSITION', { from, to });
+  new AppError(
+    `An order that is ${from} cannot become ${to}`,
+    409,
+    'INVALID_TRANSITION',
+    { from, to }
+  );
 
 // Cancels an unpaid order and puts its stock back, in one transaction.
 //
@@ -22,23 +35,40 @@ const invalidTransition = (from: string, to: string) =>
 // applies one; the other matches nothing and is reported, never applied
 // on top. Cancelling an already cancelled order is a no-op, so the timeout
 // job and a customer can both try safely.
-export const cancelOrder = async (orderId: string, actor: Actor, reason: string) => {
-  const order = await prisma.orders.findUnique({ where: { id: orderId }, include: orderInclude });
+export const cancelOrder = async (
+  orderId: string,
+  actor: Actor,
+  reason: string
+) => {
+  const order = await prisma.orders.findUnique({
+    where: { id: orderId },
+    include: orderInclude,
+  });
   if (!order) throw new NotFoundError('Order not found');
   if (actor.role === 'customer' && order.userId !== actor.userId) {
     throw new NotFoundError('Order not found');
   }
   if (order.status === 'CANCELLED') return order;
   // A paid order is cancelled through a refund (payment-service).
-  if (order.status !== 'PENDING') throw invalidTransition(order.status, 'CANCELLED');
+  if (order.status !== 'PENDING')
+    throw invalidTransition(order.status, 'CANCELLED');
 
   const now = new Date();
-  const change = { status: 'CANCELLED' as const, at: now, by: actor.role, reason };
+  const change = {
+    status: 'CANCELLED' as const,
+    at: now,
+    by: actor.role,
+    reason,
+  };
 
   await inTransaction(async (tx) => {
     const { count } = await tx.orders.updateMany({
       where: { id: orderId, status: 'PENDING' },
-      data: { status: 'CANCELLED', cancelledAt: now, history: { push: change } },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        history: { push: change },
+      },
     });
     if (count === 0) return; // changed meanwhile; re-read below
 
@@ -62,12 +92,24 @@ export const cancelOrder = async (orderId: string, actor: Actor, reason: string)
         data: { stock: { increment: line.quantity } },
       });
     }
-    const event: OrderCancelled = { orderId, userId: order.userId, reason, by: actor.role, lines };
-    await tx.outbox_events.create({ data: orderEvent(orderId, 'OrderCancelled', event) });
+    const event: OrderCancelled = {
+      orderId,
+      userId: order.userId,
+      reason,
+      by: actor.role,
+      lines,
+    };
+    await tx.outbox_events.create({
+      data: orderEvent(orderId, 'OrderCancelled', event),
+    });
   });
 
-  const updated = await prisma.orders.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
-  if (updated.status !== 'CANCELLED') throw invalidTransition(updated.status, 'CANCELLED');
+  const updated = await prisma.orders.findUniqueOrThrow({
+    where: { id: orderId },
+    include: orderInclude,
+  });
+  if (updated.status !== 'CANCELLED')
+    throw invalidTransition(updated.status, 'CANCELLED');
   return updated;
 };
 
@@ -78,31 +120,49 @@ export const transitionShopOrder = async (
   to: Extract<OrderStatus, 'SHIPPED' | 'DELIVERED'>,
   actor: Extract<Actor, { role: 'seller' } | { role: 'admin' }>
 ) => {
-  const current = await prisma.shop_orders.findUnique({ where: { id: shopOrderId } });
+  const current = await prisma.shop_orders.findUnique({
+    where: { id: shopOrderId },
+  });
   if (!current) throw new NotFoundError('Order not found');
   if (actor.role === 'seller' && current.shopId !== actor.shopId) {
     // Same answer as a missing order: do not reveal other shops' orders.
     throw new NotFoundError('Order not found');
   }
-  if (!canTransition(current.status, to)) throw invalidTransition(current.status, to);
+  if (!canTransition(current.status, to))
+    throw invalidTransition(current.status, to);
 
   const now = new Date();
   await inTransaction(async (tx) => {
     const { count } = await tx.shop_orders.updateMany({
       where: { id: shopOrderId, status: { in: sourcesOf(to) } },
-      data: { status: to, history: { push: { status: to, at: now, by: actor.role } } },
+      data: {
+        status: to,
+        history: { push: { status: to, at: now, by: actor.role } },
+      },
     });
     if (count === 0) throw invalidTransition('changed', to);
 
     const [order, siblings] = await Promise.all([
-      tx.orders.findUniqueOrThrow({ where: { id: current.orderId }, select: { status: true } }),
-      tx.shop_orders.findMany({ where: { orderId: current.orderId }, select: { status: true } }),
+      tx.orders.findUniqueOrThrow({
+        where: { id: current.orderId },
+        select: { status: true },
+      }),
+      tx.shop_orders.findMany({
+        where: { orderId: current.orderId },
+        select: { status: true },
+      }),
     ]);
-    const next = rollUp(order.status, siblings.map((s) => s.status));
+    const next = rollUp(
+      order.status,
+      siblings.map((s) => s.status)
+    );
     if (next !== order.status) {
       await tx.orders.update({
         where: { id: current.orderId },
-        data: { status: next, history: { push: { status: next, at: now, by: 'system' } } },
+        data: {
+          status: next,
+          history: { push: { status: next, at: now, by: 'system' } },
+        },
       });
     }
     const event: ShopOrderStatusChanged = {
@@ -113,10 +173,15 @@ export const transitionShopOrder = async (
       from: current.status,
       to,
     };
-    await tx.outbox_events.create({ data: orderEvent(current.orderId, 'ShopOrderStatusChanged', event) });
+    await tx.outbox_events.create({
+      data: orderEvent(current.orderId, 'ShopOrderStatusChanged', event),
+    });
   });
 
-  return prisma.shop_orders.findUniqueOrThrow({ where: { id: shopOrderId }, include: shopOrderInclude });
+  return prisma.shop_orders.findUniqueOrThrow({
+    where: { id: shopOrderId },
+    include: shopOrderInclude,
+  });
 };
 
 // Cancels unpaid orders whose payment window has passed, oldest first.

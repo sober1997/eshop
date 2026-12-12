@@ -8,7 +8,11 @@ import {
   type OrderPaid,
   type OrderPlaced,
 } from '@packages/libs/events';
-import { processOnce, type EventHandler, type EventProducer } from '@packages/libs/kafka';
+import {
+  processOnce,
+  type EventHandler,
+  type EventProducer,
+} from '@packages/libs/kafka';
 import prisma from '@packages/libs/prisma';
 import { productCache } from '../services/product-cache';
 
@@ -43,11 +47,19 @@ export const createInventoryHandlers = ({
   redis: Redis;
   lowStockThreshold: number;
 }): Record<string, EventHandler> => {
-  const alertIfLow = async (product: Awaited<ReturnType<typeof productsIn>>[number]) => {
+  const alertIfLow = async (
+    product: Awaited<ReturnType<typeof productsIn>>[number]
+  ) => {
     if (product.stock > lowStockThreshold) return false;
     // One alert per product per day, however many orders follow; the key
     // is cleared when stock comes back above the threshold.
-    const first = await redis.set(alertKey(product.id), '1', 'EX', ALERT_TTL_SECONDS, 'NX');
+    const first = await redis.set(
+      alertKey(product.id),
+      '1',
+      'EX',
+      ALERT_TTL_SECONDS,
+      'NX'
+    );
     if (!first) return false;
     const alert: LowStock = {
       productId: product.id,
@@ -75,7 +87,10 @@ export const createInventoryHandlers = ({
       await productCache.invalidate(...products.map((p) => p.slug));
       for (const product of products) {
         if (await alertIfLow(product)) {
-          logger.info({ productId: product.id, stock: product.stock }, 'low stock alert sent');
+          logger.info(
+            { productId: product.id, stock: product.stock },
+            'low stock alert sent'
+          );
         }
       }
     },
@@ -84,7 +99,9 @@ export const createInventoryHandlers = ({
       const { lines } = event.data as OrderCancelled;
       const products = await productsIn(lines);
       await productCache.invalidate(...products.map((p) => p.slug));
-      const restocked = products.filter((p) => p.stock > lowStockThreshold).map((p) => alertKey(p.id));
+      const restocked = products
+        .filter((p) => p.stock > lowStockThreshold)
+        .map((p) => alertKey(p.id));
       if (restocked.length) await redis.del(...restocked);
     },
 

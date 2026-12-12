@@ -38,7 +38,10 @@ export const getCart = asyncHandler(async (req, res) => {
 
 export const putCartLine = asyncHandler(async (req, res) => {
   res.json({
-    data: await setCartLine(userIdOf(req), { productId: req.params.productId, ...req.body }),
+    data: await setCartLine(userIdOf(req), {
+      productId: req.params.productId,
+      ...req.body,
+    }),
   });
 });
 
@@ -84,15 +87,24 @@ const listOrders = async (where: object, { page, limit }: ListQuery) => {
 export const listMyOrders = asyncHandler(async (req, res) => {
   const query = req.query as unknown as ListQuery;
   res.json(
-    await listOrders({ userId: userIdOf(req), ...(query.status && { status: query.status }) }, query)
+    await listOrders(
+      { userId: userIdOf(req), ...(query.status && { status: query.status }) },
+      query
+    )
   );
 });
 
 export const getOrder = asyncHandler(async (req, res) => {
-  const order = await prisma.orders.findUnique({ where: { id: req.params.id }, include: orderInclude });
+  const order = await prisma.orders.findUnique({
+    where: { id: req.params.id },
+    include: orderInclude,
+  });
   if (!order) throw new NotFoundError('Order not found');
   const { role } = req as Authed;
-  assertCanSee(order, role === 'admin' ? { role } : { role: 'customer', userId: userIdOf(req) });
+  assertCanSee(
+    order,
+    role === 'admin' ? { role } : { role: 'customer', userId: userIdOf(req) }
+  );
   res.json({ data: order });
 });
 
@@ -124,7 +136,10 @@ const listShopOrders = async (where: object, { page, limit }: ListQuery) => {
 export const listMyShopOrders = asyncHandler(async (req, res) => {
   const query = req.query as unknown as ListQuery;
   res.json(
-    await listShopOrders({ shopId: shopIdOf(req), ...(query.status && { status: query.status }) }, query)
+    await listShopOrders(
+      { shopId: shopIdOf(req), ...(query.status && { status: query.status }) },
+      query
+    )
   );
 });
 
@@ -133,7 +148,8 @@ export const getMyShopOrder = asyncHandler(async (req, res) => {
     where: { id: req.params.id },
     include: shopOrderInclude,
   });
-  if (!shopOrder || shopOrder.shopId !== shopIdOf(req)) throw new NotFoundError('Order not found');
+  if (!shopOrder || shopOrder.shopId !== shopIdOf(req))
+    throw new NotFoundError('Order not found');
   res.json({ data: shopOrder });
 });
 
@@ -150,18 +166,28 @@ export const updateMyShopOrder = asyncHandler(async (req, res) => {
 
 export const listAllOrders = asyncHandler(async (req, res) => {
   const query = req.query as unknown as ListQuery;
-  res.json(await listOrders(query.status ? { status: query.status } : {}, query));
+  res.json(
+    await listOrders(query.status ? { status: query.status } : {}, query)
+  );
 });
 
 export const updateShopOrder = asyncHandler(async (req, res) => {
   res.json({
-    data: await transitionShopOrder(req.params.id, req.body.status, { role: 'admin' }),
+    data: await transitionShopOrder(req.params.id, req.body.status, {
+      role: 'admin',
+    }),
   });
 });
 
-export const salesByCategoryReport = asyncHandler(async (req: Request, res: Response) => {
-  const { from, to } = req.query as unknown as { from: Date; to: Date };
-  res.json({
-    data: { from: from.toISOString(), to: to.toISOString(), categories: await salesByCategory(from, to) },
-  });
-});
+export const salesByCategoryReport = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { from, to } = req.query as unknown as { from: Date; to: Date };
+    res.json({
+      data: {
+        from: from.toISOString(),
+        to: to.toISOString(),
+        categories: await salesByCategory(from, to),
+      },
+    });
+  }
+);

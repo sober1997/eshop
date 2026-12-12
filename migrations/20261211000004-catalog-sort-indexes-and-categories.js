@@ -30,7 +30,10 @@ const replaced = [
 ];
 
 const added = [
-  { name: 'products_all_newest', key: { isDeleted: 1, createdAt: -1, _id: -1 } },
+  {
+    name: 'products_all_newest',
+    key: { isDeleted: 1, createdAt: -1, _id: -1 },
+  },
   { name: 'products_all_price', key: { isDeleted: 1, sale_price: 1, _id: 1 } },
 ];
 

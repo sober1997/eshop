@@ -84,7 +84,9 @@ export const allocate = (amount: number, weights: number[]): number[] => {
 // list it. Percentage: that share of each eligible line. Flat: once per
 // order, capped at the eligible amount, spread across eligible lines.
 const discountsFor = (lines: CartLine[], coupon: Coupon | undefined) => {
-  const lineTotals = lines.map((l) => toCents(l.product.salePrice) * l.quantity);
+  const lineTotals = lines.map(
+    (l) => toCents(l.product.salePrice) * l.quantity
+  );
   if (!coupon) return lineTotals.map(() => 0);
 
   const eligible = lines.map(
@@ -122,14 +124,23 @@ export const priceOrder = (lines: CartLine[], coupon?: Coupon): PricedOrder => {
       color: line.color ?? null,
       size: line.size ?? null,
     };
-    byShop.set(line.product.shopId, [...(byShop.get(line.product.shopId) ?? []), item]);
+    byShop.set(line.product.shopId, [
+      ...(byShop.get(line.product.shopId) ?? []),
+      item,
+    ]);
   });
 
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
   const shopOrders = [...byShop].map(([shopId, items]) => {
     const subtotalCents = sum(items.map((i) => i.unitPriceCents * i.quantity));
     const discountCents = sum(items.map((i) => i.discountCents));
-    return { shopId, items, subtotalCents, discountCents, totalCents: subtotalCents - discountCents };
+    return {
+      shopId,
+      items,
+      subtotalCents,
+      discountCents,
+      totalCents: subtotalCents - discountCents,
+    };
   });
 
   return {

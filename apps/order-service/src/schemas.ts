@@ -22,8 +22,16 @@ export const checkoutBody = z.object({
     line2: z.string().trim().max(200).optional(),
     city: text(100),
     postalCode: text(20),
-    country: z.string().trim().regex(/^[A-Za-z]{2}$/, 'Two-letter country code').toUpperCase(),
-    phone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/).optional(),
+    country: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/, 'Two-letter country code')
+      .toUpperCase(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ()-]{6,20}$/)
+      .optional(),
   }),
   couponCode: z.string().trim().min(3).max(32).optional(),
 });
@@ -42,7 +50,10 @@ export const reportQuery = z
     from: z.coerce.date().default(() => new Date(Date.now() - 30 * day)),
     to: z.coerce.date().default(() => new Date()),
   })
-  .refine((q) => q.from < q.to, { path: ['from'], message: 'from must be before to' })
+  .refine((q) => q.from < q.to, {
+    path: ['from'],
+    message: 'from must be before to',
+  })
   .refine((q) => q.to.getTime() - q.from.getTime() <= 366 * day, {
     path: ['to'],
     message: 'At most one year per report',

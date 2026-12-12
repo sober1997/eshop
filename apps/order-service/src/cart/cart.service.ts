@@ -1,5 +1,9 @@
 import redis from '@packages/libs/redis';
-import { ConflictError, NotFoundError, ValidationError } from '@packages/error-handler';
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '@packages/error-handler';
 import { loadProducts, type CatalogProduct } from '../catalog';
 import { toCents } from '../domain/pricing';
 import { createCartStore, MAX_CART_LINES, type CartEntry } from './cart.store';
@@ -27,7 +31,10 @@ export type CartLineView = {
   problem: CartProblem | null;
 };
 
-const problemOf = (entry: CartEntry, product: CatalogProduct | undefined): CartProblem | null => {
+const problemOf = (
+  entry: CartEntry,
+  product: CatalogProduct | undefined
+): CartProblem | null => {
   if (!product || product.isDeleted) return 'UNAVAILABLE';
   if (product.stock < entry.quantity) return 'INSUFFICIENT_STOCK';
   return null;
@@ -60,7 +67,8 @@ export const viewCart = async (userId: string) => {
               shopName: product.shopName,
             }
           : null,
-      lineTotalCents: problem === 'UNAVAILABLE' ? 0 : unitPriceCents * entry.quantity,
+      lineTotalCents:
+        problem === 'UNAVAILABLE' ? 0 : unitPriceCents * entry.quantity,
       problem,
     };
   });
@@ -77,7 +85,8 @@ export const setCartLine = async (
   line: { productId: string; quantity: number; color?: string; size?: string }
 ) => {
   const product = (await loadProducts([line.productId])).get(line.productId);
-  if (!product || product.isDeleted) throw new NotFoundError('Product not found');
+  if (!product || product.isDeleted)
+    throw new NotFoundError('Product not found');
   if (product.stock < line.quantity) {
     throw new ConflictError(`Only ${product.stock} in stock`, {
       code: 'INSUFFICIENT_STOCK',
@@ -86,7 +95,9 @@ export const setCartLine = async (
   }
   const result = await cartStore.set(userId, line);
   if (!result.ok) {
-    throw new ValidationError(`A cart holds at most ${MAX_CART_LINES} products`);
+    throw new ValidationError(
+      `A cart holds at most ${MAX_CART_LINES} products`
+    );
   }
   return viewCart(userId);
 };

@@ -20,11 +20,23 @@ const indexes = {
     },
   ],
   processed_events: [
-    { key: { consumer: 1, eventId: 1 }, name: 'processed_events_consumer_eventId_key', unique: true },
-    { key: { processedAt: 1 }, name: 'processed_events_ttl', expireAfterSeconds: PROCESSED_TTL_SECONDS },
+    {
+      key: { consumer: 1, eventId: 1 },
+      name: 'processed_events_consumer_eventId_key',
+      unique: true,
+    },
+    {
+      key: { processedAt: 1 },
+      name: 'processed_events_ttl',
+      expireAfterSeconds: PROCESSED_TTL_SECONDS,
+    },
   ],
   shop_daily_stats: [
-    { key: { shopId: 1, day: 1 }, name: 'shop_daily_stats_shopId_day_key', unique: true },
+    {
+      key: { shopId: 1, day: 1 },
+      name: 'shop_daily_stats_shopId_day_key',
+      unique: true,
+    },
   ],
 };
 
@@ -60,9 +72,16 @@ module.exports = {
     // Until now only order-service wrote outbox events.
     await db
       .collection('outbox_events')
-      .updateMany({ source: { $exists: false } }, { $set: { source: 'order-service' } });
+      .updateMany(
+        { source: { $exists: false } },
+        { $set: { source: 'order-service' } }
+      );
 
-    const options = { validator: { $jsonSchema: shopDailyStatsValidator }, validationLevel: 'moderate', validationAction: 'error' };
+    const options = {
+      validator: { $jsonSchema: shopDailyStatsValidator },
+      validationLevel: 'moderate',
+      validationAction: 'error',
+    };
     if (await db.listCollections({ name: 'shop_daily_stats' }).hasNext()) {
       await db.command({ collMod: 'shop_daily_stats', ...options });
     } else {
@@ -82,7 +101,10 @@ module.exports = {
     if (!(await listIndexes(outbox)).some((i) => i.name === 'outbox_pending')) {
       await outbox.createIndex(
         { createdAt: 1 },
-        { name: 'outbox_pending', partialFilterExpression: { status: 'pending' } }
+        {
+          name: 'outbox_pending',
+          partialFilterExpression: { status: 'pending' },
+        }
       );
     }
     for (const [name, specs] of Object.entries(indexes)) {
@@ -93,7 +115,11 @@ module.exports = {
       }
     }
     if (await db.listCollections({ name: 'shop_daily_stats' }).hasNext()) {
-      await db.command({ collMod: 'shop_daily_stats', validator: {}, validationLevel: 'off' });
+      await db.command({
+        collMod: 'shop_daily_stats',
+        validator: {},
+        validationLevel: 'off',
+      });
     }
   },
 };

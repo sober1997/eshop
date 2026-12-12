@@ -14,11 +14,16 @@ const projects = [
 
 const checkOnly = [
   '--noEmit',
-  '--composite', 'false',
-  '--incremental', 'false',
-  '--declaration', 'false',
-  '--declarationMap', 'false',
-  '--emitDeclarationOnly', 'false',
+  '--composite',
+  'false',
+  '--incremental',
+  'false',
+  '--declaration',
+  'false',
+  '--declarationMap',
+  'false',
+  '--emitDeclarationOnly',
+  'false',
 ];
 
 let failed = false;

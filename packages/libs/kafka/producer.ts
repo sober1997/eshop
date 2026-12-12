@@ -11,7 +11,9 @@ export type EventProducer = {
   disconnect: () => Promise<void>;
 };
 
-export const createProducer = (create: () => Producer = defaultProducer): EventProducer => {
+export const createProducer = (
+  create: () => Producer = defaultProducer
+): EventProducer => {
   let connected: Promise<Producer> | undefined;
 
   const get = () => {

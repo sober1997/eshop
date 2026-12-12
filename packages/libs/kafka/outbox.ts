@@ -17,7 +17,12 @@ import type { EventProducer } from './producer';
 // consumers skip the repeats by event id. If Kafka is down, events wait in
 // the outbox and the service keeps taking orders.
 
-export const outboxRecord = (source: string, topic: string, key: string, event: EventEnvelope) => ({
+export const outboxRecord = (
+  source: string,
+  topic: string,
+  key: string,
+  event: EventEnvelope
+) => ({
   source,
   topic,
   key,
@@ -69,7 +74,12 @@ export const createOutboxRelay = (options: RelayOptions): OutboxRelay => {
     labelNames: ['source'] as const,
     registers,
     async collect() {
-      this.set({ source }, await prisma.outbox_events.count({ where: { source, status: 'pending' } }));
+      this.set(
+        { source },
+        await prisma.outbox_events.count({
+          where: { source, status: 'pending' },
+        })
+      );
     },
   });
   new Gauge({
@@ -83,7 +93,10 @@ export const createOutboxRelay = (options: RelayOptions): OutboxRelay => {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: { createdAt: true },
       });
-      this.set({ source }, oldest ? (Date.now() - oldest.createdAt.getTime()) / 1000 : 0);
+      this.set(
+        { source },
+        oldest ? (Date.now() - oldest.createdAt.getTime()) / 1000 : 0
+      );
     },
   });
 
@@ -108,7 +121,10 @@ export const createOutboxRelay = (options: RelayOptions): OutboxRelay => {
       const messages: Message[] = batch.map((e) => ({
         key: e.key,
         value: JSON.stringify(e.payload),
-        headers: { 'event-type': e.type, 'event-id': String((e.payload as { id?: string })?.id ?? e.id) },
+        headers: {
+          'event-type': e.type,
+          'event-id': String((e.payload as { id?: string })?.id ?? e.id),
+        },
       }));
       try {
         await producer.send(topic, messages);
@@ -116,7 +132,10 @@ export const createOutboxRelay = (options: RelayOptions): OutboxRelay => {
         failures.inc({ source });
         await prisma.outbox_events.updateMany({
           where: { id: { in: ids } },
-          data: { attempts: { increment: 1 }, lastError: String((error as Error)?.message ?? error).slice(0, 500) },
+          data: {
+            attempts: { increment: 1 },
+            lastError: String((error as Error)?.message ?? error).slice(0, 500),
+          },
         });
         throw error;
       }
@@ -141,7 +160,11 @@ export const startOutboxRelay = (options: RelayOptions): OutboxRelay => {
   const idleMs = options.idleMs ?? 200;
   const leaseMs = options.leaseMs ?? 15_000;
   const maxBackoffMs = options.maxBackoffMs ?? 30_000;
-  const lease = createLease(options.redis, `lease:outbox-relay:${source}`, leaseMs);
+  const lease = createLease(
+    options.redis,
+    `lease:outbox-relay:${source}`,
+    leaseMs
+  );
 
   let stopped = false;
   let failuresInARow = 0;
@@ -163,20 +186,29 @@ export const startOutboxRelay = (options: RelayOptions): OutboxRelay => {
         const holding = await lease.hold();
         if (holding !== leading) {
           leading = holding;
-          logger.info({ source }, holding ? 'outbox relay: now publishing' : 'outbox relay: standing by');
+          logger.info(
+            { source },
+            holding
+              ? 'outbox relay: now publishing'
+              : 'outbox relay: standing by'
+          );
         }
         if (!holding) {
           await pause(leaseMs / 3);
           continue;
         }
         const count = await relay.publishPending();
-        if (failuresInARow > 0) logger.info({ source }, 'outbox relay: publishing again');
+        if (failuresInARow > 0)
+          logger.info({ source }, 'outbox relay: publishing again');
         failuresInARow = 0;
         if (count === 0) await pause(idleMs);
       } catch (err) {
         failuresInARow++;
         const backoff = Math.min(maxBackoffMs, 250 * 2 ** failuresInARow);
-        logger.warn({ err, source, failuresInARow, retryInMs: backoff }, 'outbox relay: publish failed');
+        logger.warn(
+          { err, source, failuresInARow, retryInMs: backoff },
+          'outbox relay: publish failed'
+        );
         await pause(backoff);
       }
     }

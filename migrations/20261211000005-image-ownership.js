@@ -11,13 +11,19 @@ const indexes = [
   // DELETE /images/:id and product saves look up a shop's own uploads.
   { key: { shopId: 1, productId: 1 }, name: 'images_by_shop' },
   // Cleanup job: unattached product uploads older than a cutoff.
-  { key: { kind: 1, productId: 1, createdAt: 1 }, name: 'images_unattached_by_age' },
+  {
+    key: { kind: 1, productId: 1, createdAt: 1 },
+    name: 'images_unattached_by_age',
+  },
 ];
 
 module.exports = {
   async up(db) {
     const images = db.collection('images');
-    await images.updateMany({ storage: { $exists: false } }, { $set: { storage: 'imagekit' } });
+    await images.updateMany(
+      { storage: { $exists: false } },
+      { $set: { storage: 'imagekit' } }
+    );
     await images.updateMany({ createdAt: { $exists: false } }, [
       { $set: { createdAt: { $toDate: '$_id' } } },
     ]);
@@ -36,6 +42,9 @@ module.exports = {
       const exists = (await listIndexes(images)).some((i) => i.name === name);
       if (exists) await images.dropIndex(name);
     }
-    await images.updateMany({}, { $unset: { storage: '', createdAt: '', kind: '' } });
+    await images.updateMany(
+      {},
+      { $unset: { storage: '', createdAt: '', kind: '' } }
+    );
   },
 };

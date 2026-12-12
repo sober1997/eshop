@@ -38,7 +38,11 @@ export type IdempotentRequest = Request & { idempotencyKey?: string };
 
 const fingerprintOf = (req: Request) =>
   createHash('sha256')
-    .update(`${req.method} ${req.baseUrl}${req.path}\n${JSON.stringify(req.body ?? null)}`)
+    .update(
+      `${req.method} ${req.baseUrl}${req.path}\n${JSON.stringify(
+        req.body ?? null
+      )}`
+    )
     .digest('hex');
 
 export const idempotent =
@@ -77,7 +81,10 @@ export const idempotent =
         'NX'
       );
     } catch (err) {
-      logger?.warn({ err }, 'idempotency store unavailable; relying on the database');
+      logger?.warn(
+        { err },
+        'idempotency store unavailable; relying on the database'
+      );
       return next();
     }
 
@@ -120,7 +127,12 @@ export const idempotent =
         res.statusCode >= 200 && res.statusCode < 300
           ? redis.set(
               redisKey,
-              JSON.stringify({ state: 'done', fingerprint, status: res.statusCode, body } satisfies Stored),
+              JSON.stringify({
+                state: 'done',
+                fingerprint,
+                status: res.statusCode,
+                body,
+              } satisfies Stored),
               'EX',
               RESULT_TTL_SECONDS
             )

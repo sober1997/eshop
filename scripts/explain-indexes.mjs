@@ -41,7 +41,11 @@ const buildChecks = () => [
   {
     name: 'Category and price range, cheapest first',
     collection: 'products',
-    filter: { isDeleted: false, category: 'Fashion', sale_price: { $gte: 10, $lte: 100 } },
+    filter: {
+      isDeleted: false,
+      category: 'Fashion',
+      sale_price: { $gte: 10, $lte: 100 },
+    },
     sort: { sale_price: 1, _id: 1 },
     index: 'products_catalog_price',
   },
@@ -165,7 +169,10 @@ const buildChecks = () => [
     // The $match of the admin sales-by-category report.
     name: 'Sales report: sold shop orders in a date range',
     collection: 'shop_orders',
-    filter: { status: { $in: ['PAID', 'SHIPPED', 'DELIVERED'] }, createdAt: { $gte: monthAgo } },
+    filter: {
+      status: { $in: ['PAID', 'SHIPPED', 'DELIVERED'] },
+      createdAt: { $gte: monthAgo },
+    },
     index: 'shop_orders_by_status_date',
     // The report groups everything it matches, so order does not matter.
     allowSort: true,
@@ -204,7 +211,9 @@ try {
     .aggregate([{ $sortByCount: '$userId' }, { $limit: 1 }])
     .toArray();
   someCustomer = loyal?._id ?? new ObjectId();
-  someOrder = (await db.collection('orders').findOne({}, { projection: { _id: 1 } }))?._id ?? new ObjectId();
+  someOrder =
+    (await db.collection('orders').findOne({}, { projection: { _id: 1 } }))
+      ?._id ?? new ObjectId();
 
   for (const check of buildChecks()) {
     let cursor = db.collection(check.collection).find(check.filter).limit(20);
@@ -212,7 +221,8 @@ try {
     const explain = await cursor.explain('executionStats');
     // Slot-based engine plans nest the classic plan under queryPlan.
     const winning =
-      explain.queryPlanner.winningPlan.queryPlan ?? explain.queryPlanner.winningPlan;
+      explain.queryPlanner.winningPlan.queryPlan ??
+      explain.queryPlanner.winningPlan;
     const stages = stagesOf(winning);
     const names = stages.map((s) => s.stage);
     const indexes = stages.map((s) => s.indexName).filter(Boolean);
@@ -221,15 +231,20 @@ try {
     const problems = [];
     if (names.includes('COLLSCAN')) problems.push('collection scan');
     if (!indexes.includes(check.index)) {
-      problems.push(`expected ${check.index}, used ${indexes.join(', ') || 'none'}`);
+      problems.push(
+        `expected ${check.index}, used ${indexes.join(', ') || 'none'}`
+      );
     }
-    if (!check.allowSort && names.includes('SORT')) problems.push('in-memory sort');
+    if (!check.allowSort && names.includes('SORT'))
+      problems.push('in-memory sort');
 
     const ok = problems.length === 0;
     if (!ok) failures++;
     console.log(
       `${ok ? 'OK  ' : 'FAIL'} ${check.name}\n` +
-        `     plan: ${names.join(' <- ')}  index: ${indexes.join(', ') || '-'}\n` +
+        `     plan: ${names.join(' <- ')}  index: ${
+          indexes.join(', ') || '-'
+        }\n` +
         `     examined ${stats.totalKeysExamined} keys, ${stats.totalDocsExamined} docs, ` +
         `returned ${stats.nReturned}` +
         (ok ? '' : `\n     problem: ${problems.join('; ')}`)
@@ -239,5 +254,9 @@ try {
   await client.close();
 }
 
-console.log(failures ? `\n${failures} queries are not served as expected` : '\nAll queries use their index');
+console.log(
+  failures
+    ? `\n${failures} queries are not served as expected`
+    : '\nAll queries use their index'
+);
 process.exit(failures ? 1 : 0);

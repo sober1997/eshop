@@ -17,14 +17,21 @@ const isWriteConflict = (error: unknown) => {
 
 export const MAX_ATTEMPTS = 10;
 
-export const inTransaction = async <T>(work: (tx: Tx) => Promise<T>): Promise<T> => {
+export const inTransaction = async <T>(
+  work: (tx: Tx) => Promise<T>
+): Promise<T> => {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction(work, { maxWait: 5_000, timeout: 10_000 });
+      return await prisma.$transaction(work, {
+        maxWait: 5_000,
+        timeout: 10_000,
+      });
     } catch (error) {
       if (!isWriteConflict(error) || attempt >= MAX_ATTEMPTS) throw error;
       const backoff = Math.min(1000, 10 * 2 ** attempt);
-      await new Promise((resolve) => setTimeout(resolve, backoff / 2 + Math.random() * backoff));
+      await new Promise((resolve) =>
+        setTimeout(resolve, backoff / 2 + Math.random() * backoff)
+      );
     }
   }
 };

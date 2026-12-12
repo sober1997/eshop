@@ -27,7 +27,11 @@ export type Lease = {
   release: () => Promise<void>;
 };
 
-export const createLease = (redis: Redis, key: string, ttlMs: number): Lease => {
+export const createLease = (
+  redis: Redis,
+  key: string,
+  ttlMs: number
+): Lease => {
   const token = randomUUID();
   let held = false;
 

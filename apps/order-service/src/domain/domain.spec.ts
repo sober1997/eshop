@@ -1,7 +1,12 @@
 import { allocate, priceOrder, toCents, type CartLine } from './pricing';
 import { canTransition, rollUp, sourcesOf } from './status';
 
-const product = (id: string, shopId: string, salePrice: number, codes: string[] = []) => ({
+const product = (
+  id: string,
+  shopId: string,
+  salePrice: number,
+  codes: string[] = []
+) => ({
   id,
   shopId,
   title: id,
@@ -40,11 +45,22 @@ describe('priceOrder', () => {
       ['shopA', 17998],
       ['shopB', 12050],
     ]);
-    expect(order).toMatchObject({ subtotalCents: 30048, discountCents: 0, totalCents: 30048, itemCount: 4 });
+    expect(order).toMatchObject({
+      subtotalCents: 30048,
+      discountCents: 0,
+      totalCents: 30048,
+      itemCount: 4,
+    });
   });
 
   it("applies a percentage coupon only to its shop's listed products", () => {
-    const order = priceOrder(lines, { id: 'c1', code: 'TEN', shopId: 'shopA', type: 'percentage', value: 10 });
+    const order = priceOrder(lines, {
+      id: 'c1',
+      code: 'TEN',
+      shopId: 'shopA',
+      type: 'percentage',
+      value: 10,
+    });
     const [shopA, shopB] = order.shopOrders;
     expect(shopA.items.map((i) => i.discountCents)).toEqual([1000, 0]);
     expect(shopB.discountCents).toBe(0); // listed the code, but another shop's coupon
@@ -52,15 +68,29 @@ describe('priceOrder', () => {
   });
 
   it('caps a flat coupon at the eligible amount', () => {
-    const order = priceOrder(lines, { id: 'c1', code: 'BIG', shopId: 'shopA', type: 'flat', value: 500 });
+    const order = priceOrder(lines, {
+      id: 'c1',
+      code: 'BIG',
+      shopId: 'shopA',
+      type: 'flat',
+      value: 500,
+    });
     expect(order.discountCents).toBe(9998);
     expect(order.shopOrders[0].items[0].totalCents).toBe(0);
   });
 
   it('keeps every total equal to the sum of its parts', () => {
-    const order = priceOrder(lines, { id: 'c1', code: 'X', shopId: 'shopA', type: 'flat', value: 3.33 });
+    const order = priceOrder(lines, {
+      id: 'c1',
+      code: 'X',
+      shopId: 'shopA',
+      type: 'flat',
+      value: 3.33,
+    });
     for (const shop of order.shopOrders) {
-      expect(shop.totalCents).toBe(shop.items.reduce((sum, i) => sum + i.totalCents, 0));
+      expect(shop.totalCents).toBe(
+        shop.items.reduce((sum, i) => sum + i.totalCents, 0)
+      );
     }
     expect(order.totalCents).toBe(order.subtotalCents - order.discountCents);
   });

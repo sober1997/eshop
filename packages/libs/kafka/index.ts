@@ -13,12 +13,20 @@ export {
   type RunningConsumer,
 } from './consumer';
 export { processOnce, processOnceAfter } from './dedupe';
-export { outboxRecord, createOutboxRelay, startOutboxRelay, type OutboxRelay } from './outbox';
+export {
+  outboxRecord,
+  createOutboxRelay,
+  startOutboxRelay,
+  type OutboxRelay,
+} from './outbox';
 
 // Every topic the services use, with its dead-letter topic. Brokers run
 // with automatic topic creation off, so these are created up front:
 // by kafka-init in docker compose, and by tests through ensureTopics.
-export const allTopics = Object.values(topics).flatMap((t) => [t, deadLetterTopic(t)]);
+export const allTopics = Object.values(topics).flatMap((t) => [
+  t,
+  deadLetterTopic(t),
+]);
 
 export const ensureTopics = async (partitions = 3) => {
   const admin = getKafka().admin();
@@ -29,7 +37,11 @@ export const ensureTopics = async (partitions = 3) => {
     if (missing.length) {
       await admin.createTopics({
         waitForLeaders: true,
-        topics: missing.map((topic) => ({ topic, numPartitions: partitions, replicationFactor: 1 })),
+        topics: missing.map((topic) => ({
+          topic,
+          numPartitions: partitions,
+          replicationFactor: 1,
+        })),
       });
     }
   } finally {
