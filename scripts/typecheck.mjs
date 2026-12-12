@@ -10,6 +10,7 @@ const projects = [
   'apps/order-service/tsconfig.app.json',
   'apps/api-gateway/tsconfig.app.json',
   'apps/analytics-service/tsconfig.app.json',
+  'apps/notification-service/tsconfig.app.json',
 ];
 
 const checkOnly = [

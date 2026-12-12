@@ -56,6 +56,17 @@ export const kafkaEnv = {
   KAFKA_SSL_CA_PATH: z.string().optional(),
 };
 
+// SMTP. Locally Mailpit catches everything (localhost:1025, web UI on
+// :8025); a real provider needs SMTP_SERVICE or a host, plus credentials.
+export const smtpEnv = {
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.coerce.number().int().default(1025),
+  SMTP_SERVICE: z.string().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().default('no-reply@eshop.local'),
+};
+
 export const loadEnv = <T extends z.ZodRawShape>(
   shape: T,
   source: NodeJS.ProcessEnv = process.env
