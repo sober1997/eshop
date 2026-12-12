@@ -17,6 +17,7 @@
     "db:migrate:down": "migrate-mongo down",
     "db:explain": "node scripts/explain-indexes.mjs",
     "db:seed": "node scripts/seed-catalog.mjs",
+    "kafka:replay-dlq": "node scripts/replay-dlq.mjs",
     "user:role": "node scripts/set-user-role.mjs",
     "test:integration": "jest -c packages/jest.int.config.js --runInBand"
   },
