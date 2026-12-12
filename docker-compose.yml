@@ -113,8 +113,15 @@ services:
       seaweedfs:
         condition: service_healthy
     entrypoint: ['/bin/sh', '-c']
+    # Creates the bucket only if missing, so `docker compose up` can be
+    # run again on an existing volume.
     command:
-      - echo 's3.bucket.create -name product-images' | weed shell -master=seaweedfs:9333
+      - |
+        if echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 | grep -q 'product-images'; then
+          echo 'bucket product-images exists'
+        else
+          echo 's3.bucket.create -name product-images' | weed shell -master=seaweedfs:9333
+        fi
     restart: 'no'
 
   # Catches every email the app sends. Web UI: http://localhost:8025
