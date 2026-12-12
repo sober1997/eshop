@@ -1,10 +1,15 @@
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import * as os from 'node:os';
-import { MongoDBContainer, type StartedMongoDBContainer } from '@testcontainers/mongodb';
-import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
-import { MongoClient, ObjectId, type Db } from 'mongodb';
+import { ObjectId, type MongoClient, type Db } from 'mongodb';
 import request from 'supertest';
+import {
+  connectMongo,
+  migrate,
+  mongoUrl,
+  startMongo,
+  startRedis,
+  type StartedMongoDBContainer,
+  type StartedRedisContainer,
+} from '@packages/testing/containers';
+import * as fixtures from '@packages/testing/fixtures';
 
 // Checkout against a real MongoDB replica set (transactions need one) and
 // a real Redis. The point is behaviour no mock can show: concurrent
@@ -26,27 +31,15 @@ const address = { name: 'Ada', line1: '1 Main St', city: 'Springfield', postalCo
 const HOUR = 60 * 60 * 1000;
 
 beforeAll(async () => {
-  [mongo, redisContainer] = await Promise.all([
-    new MongoDBContainer('mongo:8.0').start(),
-    new RedisContainer('redis:7.4-alpine').start(),
-  ]);
-  process.env.DATABASE_URL = `${mongo.getConnectionString()}/eshop_test?directConnection=true`;
+  [mongo, redisContainer] = await Promise.all([startMongo(), startRedis()]);
+  process.env.DATABASE_URL = mongoUrl(mongo, 'eshop_test');
   process.env.REDIS_DATABASE_URI = redisContainer.getConnectionUrl();
   process.env.ACCESS_TOKEN_SECRET = 'test-access-secret-at-least-32-characters';
   process.env.REFRESH_TOKEN_SECRET = 'test-refresh-secret-at-least-32-characters';
   process.env.LOG_LEVEL = 'silent';
 
-  // The driver loads `os` with a dynamic import(), which Jest's CommonJS
-  // sandbox cannot run; without it the handshake has no metadata and
-  // MongoDB 8 rejects the connection. Hand the module over directly.
-  client = new MongoClient(process.env.DATABASE_URL, { runtimeAdapters: { os } });
-  db = client.db();
-  // The real migrations: validators and the unique idempotency index
-  // are part of what is being tested.
-  const dir = join(__dirname, '../../../../migrations');
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js')).sort()) {
-    await require(join(dir, file)).up(db);
-  }
+  ({ client, db } = await connectMongo(process.env.DATABASE_URL));
+  await migrate(db);
 
   ({ placeOrder } = await import('./checkout.service'));
   ({ cancelOrder } = await import('./lifecycle.service'));
@@ -62,46 +55,11 @@ afterAll(async () => {
   await Promise.all([mongo?.stop(), redisContainer?.stop()]);
 });
 
-const createShop = async () => {
-  const sellerId = new ObjectId();
-  const shopId = new ObjectId();
-  const now = new Date();
-  await db.collection('sellers').insertOne({
-    _id: sellerId, name: 'S', email: `${sellerId}@test`, phone_number: '1', country: 'US',
-    password: '!', createdAt: now, updatedAt: now,
-  });
-  await db.collection('shops').insertOne({
-    _id: shopId, name: 'Shop', category: 'Fashion', address: 'a', socialLinks: [], ratings: 0,
-    sellerId, followerIds: [], createdAt: now, updatedAt: now,
-  });
-  return shopId;
-};
-
-const createProduct = async (shopId: ObjectId, stock: number, price = 25) => {
-  const _id = new ObjectId();
-  const now = new Date();
-  await db.collection('products').insertOne({
-    _id, title: `P ${_id}`, slug: `p-${_id}`, category: 'Fashion', subCategory: 'Clothing',
-    short_description: 's', detailed_description: 'd', tags: [], colors: [], sizes: [],
-    stock, sale_price: price, regular_price: price, ratings: 5, totalSales: 0,
-    custom_properties: [], discount_codes: [], status: 'Active', isDeleted: false,
-    shopId, createdAt: now, updatedAt: now,
-  });
-  return _id.toString();
-};
-
-const createCustomers = async (count: number) => {
-  const now = new Date();
-  const users = Array.from({ length: count }, (_, i) => ({
-    _id: new ObjectId(), name: `C${i}`, email: `c${i}-${new ObjectId()}@test`, role: 'customer',
-    following: [], createdAt: now, updatedAt: now,
-  }));
-  await db.collection('users').insertMany(users);
-  return users.map((u) => u._id.toString());
-};
-
-const stockOf = async (productId: string) =>
-  (await db.collection('products').findOne({ _id: new ObjectId(productId) }))?.stock;
+const createShop = () => fixtures.createShop(db);
+const createProduct = (shopId: Parameters<typeof fixtures.createProduct>[1], stock: number, price?: number) =>
+  fixtures.createProduct(db, shopId, stock, price);
+const createCustomers = (count: number) => fixtures.createCustomers(db, count);
+const stockOf = (productId: string) => fixtures.stockOf(db, productId);
 
 const checkout = (userId: string, key = `key-${userId}`) =>
   placeOrder({ userId, idempotencyKey: key, shippingAddress: address, paymentTimeoutMs: HOUR });

@@ -17,6 +17,8 @@ module.exports = {
     ],
   },
   moduleFileExtensions: ['ts', 'js'],
+  // Keep the developer's .env out of integration tests.
+  setupFiles: ['<rootDir>/packages/testing/int-env.js'],
   // Pulling and starting containers takes longer than a unit test.
   testTimeout: 120000,
 };
