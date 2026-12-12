@@ -69,7 +69,9 @@ services:
       retries: 20
       start_period: 15s
 
-  # Creates the topics the services use, then exits.
+  # Creates the topics the services use, then exits. Keep in step with
+  # allTopics in packages/libs/kafka: each topic plus its .dlq
+  # (dead-letter) topic.
   kafka-init:
     image: apache/kafka:3.9.1
     depends_on:
@@ -78,7 +80,8 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
-        for topic in users-events; do
+        for topic in order-events inventory-events users-events \
+                     order-events.dlq inventory-events.dlq users-events.dlq; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
             --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done
