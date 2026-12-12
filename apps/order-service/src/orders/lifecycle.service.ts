@@ -11,7 +11,7 @@ import {
   type OrderStatus,
 } from '../domain/status';
 import { inTransaction } from '@packages/libs/prisma/transaction';
-import { orderEvent } from './events';
+import { orderEvent, orderLines } from './events';
 import { orderInclude, shopOrderInclude } from './order.view';
 
 export type Actor =
@@ -76,15 +76,7 @@ export const cancelOrder = async (
       where: { orderId, status: 'PENDING' },
       data: { status: 'CANCELLED', history: { push: change } },
     });
-    const lines = order.shopOrders.flatMap((s) =>
-      s.items.map((i) => ({
-        productId: i.productId,
-        shopId: s.shopId,
-        category: i.category,
-        quantity: i.quantity,
-        totalCents: i.totalCents,
-      }))
-    );
+    const lines = orderLines(order.shopOrders);
     for (const line of lines) {
       // A product removed since checkout has nothing to restock.
       await tx.products.updateMany({

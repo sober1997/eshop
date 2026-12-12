@@ -5,7 +5,7 @@ import { loadProducts, type CatalogProduct } from '../catalog';
 import { cartStore } from '../cart/cart.service';
 import { priceOrder, type CartLine, type Coupon } from '../domain/pricing';
 import { inTransaction } from '@packages/libs/prisma/transaction';
-import { orderEvent } from './events';
+import { orderEvent, orderLines } from './events';
 import { orderInclude } from './order.view';
 
 export type ShippingAddress = {
@@ -209,15 +209,7 @@ export const placeOrder = async (input: PlaceOrderInput) => {
           shopId: s.shopId,
           totalCents: s.totalCents,
         })),
-        lines: created.shopOrders.flatMap((s) =>
-          s.items.map((i) => ({
-            productId: i.productId,
-            shopId: s.shopId,
-            category: i.category,
-            quantity: i.quantity,
-            totalCents: i.totalCents,
-          }))
-        ),
+        lines: orderLines(created.shopOrders),
       };
       await tx.outbox_events.create({
         data: orderEvent(created.id, 'OrderPlaced', event),

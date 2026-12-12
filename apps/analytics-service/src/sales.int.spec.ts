@@ -64,6 +64,7 @@ describe('shop daily stats', () => {
     {
       productId: productA,
       shopId: shopA,
+      title: 'Test product',
       category: 'Fashion',
       quantity: 2,
       totalCents: 2000,
@@ -71,6 +72,7 @@ describe('shop daily stats', () => {
     {
       productId: productB,
       shopId: shopB,
+      title: 'Test toy',
       category: 'Toys',
       quantity: 1,
       totalCents: 1500,
@@ -169,6 +171,7 @@ describe('shop daily stats', () => {
           {
             productId: productA,
             shopId: shop,
+            title: 'Test product',
             category: 'Fashion',
             quantity: 1,
             totalCents: 100,

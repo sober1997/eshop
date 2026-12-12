@@ -69,6 +69,7 @@ export const isEnvelope = (value: unknown): value is EventEnvelope => {
 export type OrderLine = {
   productId: string;
   shopId: string;
+  title: string;
   category: string;
   quantity: number;
   totalCents: number;

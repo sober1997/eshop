@@ -82,6 +82,7 @@ const line = (
 ): OrderLine => ({
   productId,
   shopId: shopId.toString(),
+  title: 'Test product',
   category: 'Fashion',
   quantity,
   totalCents: 2500 * quantity,
