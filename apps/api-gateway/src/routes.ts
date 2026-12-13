@@ -1,7 +1,7 @@
 // Which service owns each public path. The gateway is the only entry
 // point: clients see one origin, and services can be split or moved
 // without the frontends noticing.
-export type Upstream = 'auth' | 'product' | 'order';
+export type Upstream = 'auth' | 'product' | 'order' | 'payment';
 
 export const routeTable: ReadonlyArray<{ prefix: string; upstream: Upstream }> = [
   // The signed-in seller's catalog data lives with the catalog; the rest
@@ -20,6 +20,8 @@ export const routeTable: ReadonlyArray<{ prefix: string; upstream: Upstream }> =
   { prefix: '/api/v1/admin/orders', upstream: 'order' },
   { prefix: '/api/v1/admin/shop-orders', upstream: 'order' },
   { prefix: '/api/v1/admin/reports', upstream: 'order' },
+  // Includes Stripe's webhook, /api/v1/payments/webhooks/stripe.
+  { prefix: '/api/v1/payments', upstream: 'payment' },
   { prefix: '/api/v1/auth', upstream: 'auth' },
   { prefix: '/api/v1/users', upstream: 'auth' },
   { prefix: '/api/v1/sellers', upstream: 'auth' },

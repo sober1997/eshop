@@ -21,6 +21,7 @@ const config = loadEnv({
   AUTH_SERVICE_URL: z.string().url().default('http://localhost:6001'),
   PRODUCT_SERVICE_URL: z.string().url().default('http://localhost:6003'),
   ORDER_SERVICE_URL: z.string().url().default('http://localhost:6005'),
+  PAYMENT_SERVICE_URL: z.string().url().default('http://localhost:6007'),
   // Requests per client IP per window, across all gateway replicas.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
@@ -44,6 +45,7 @@ serveGatewayDocs(
     auth: config.AUTH_SERVICE_URL,
     product: config.PRODUCT_SERVICE_URL,
     order: config.ORDER_SERVICE_URL,
+    payment: config.PAYMENT_SERVICE_URL,
   },
   logger
 );
@@ -65,8 +67,7 @@ const proxyErrorHandler = (
   next: NextFunction
 ) => {
   const timedOut = err?.code === 'ECONNRESET' || err?.code === 'ETIMEDOUT';
-  const unreachable =
-    err?.code === 'ECONNREFUSED' || err?.code === 'ENOTFOUND';
+  const unreachable = err?.code === 'ECONNREFUSED' || err?.code === 'ENOTFOUND';
   if (!timedOut && !unreachable) return next(err);
 
   logger.error({ err }, 'upstream request failed');
@@ -94,6 +95,7 @@ const upstreams: Record<Upstream, ReturnType<typeof forwardTo>> = {
   auth: forwardTo(config.AUTH_SERVICE_URL),
   product: forwardTo(config.PRODUCT_SERVICE_URL),
   order: forwardTo(config.ORDER_SERVICE_URL),
+  payment: forwardTo(config.PAYMENT_SERVICE_URL),
 };
 
 // Paths no service owns fall through to the standard 404.

@@ -16,6 +16,8 @@ describe('resolveUpstream', () => {
     ['/api/v1/orders', 'order'],
     ['/api/v1/sellers/me/orders/abc', 'order'],
     ['/api/v1/admin/reports/sales-by-category', 'order'],
+    ['/api/v1/payments', 'payment'],
+    ['/api/v1/payments/webhooks/stripe', 'payment'],
   ])('routes %s to %s', (path, upstream) => {
     expect(resolveUpstream(path)).toBe(upstream);
   });
