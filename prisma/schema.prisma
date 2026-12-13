@@ -248,8 +248,13 @@ model shop_daily_stats {
 type PaymentTransfer {
   shopOrderId String @db.ObjectId
   shopId String @db.ObjectId
+  // In the order's currency.
   amountCents Int
   feeCents Int
+  // What was sent: the vendor's amount in the currency the charge settled
+  // in (differs from the order's when, say, a CAD platform charges USD).
+  transferCurrency String?
+  transferAmountCents Int?
   // "paid", "skipped" (vendor has no connected account: the platform holds
   // the money until they onboard) or "failed" (Stripe refused; see reason).
   status String

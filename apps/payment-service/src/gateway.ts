@@ -41,6 +41,12 @@ export type PaymentGateway = {
   // (it already succeeded).
   cancelIntent(id: string): Promise<boolean>;
   refund(intentId: string, idempotencyKey: string): Promise<{ id: string }>;
+  // What a charge added to the platform balance: its amount converted to
+  // the platform's settlement currency (a CAD platform charging USD is
+  // credited CAD). Transfers funded by the charge are in this currency.
+  settlement(
+    chargeId: string
+  ): Promise<{ currency: string; amountCents: number }>;
   transfer(
     input: {
       amountCents: number;
@@ -144,6 +150,17 @@ export const createStripeGateway = ({
           throw permanent(e);
         });
       return { id: refund.id };
+    },
+
+    async settlement(chargeId) {
+      const charge = await stripe.charges.retrieve(chargeId, {
+        expand: ['balance_transaction'],
+      });
+      const balance = charge.balance_transaction;
+      if (!balance || typeof balance === 'string') {
+        throw new Error(`charge ${chargeId} has no balance transaction yet`);
+      }
+      return { currency: balance.currency, amountCents: balance.amount };
     },
 
     async transfer(input, idempotencyKey) {

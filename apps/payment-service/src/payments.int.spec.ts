@@ -40,6 +40,8 @@ const fakeStripe = () => {
   const intents = new Map<string, Intent>();
   const calls: { method: string; key?: string; input?: unknown }[] = [];
   let failTransfersTo: string | undefined;
+  // The platform's settlement currency and the rate it converts at.
+  let settleAs = { currency: 'usd', rate: 1 };
   const once = <T>(key: string, make: () => T): T => {
     if (!byKey.has(key)) byKey.set(key, make());
     return byKey.get(key) as T;
@@ -78,6 +80,15 @@ const fakeStripe = () => {
       calls.push({ method: 'refund', key, input: intentId });
       return once(key, () => ({ id: `re_${new ObjectId()}` }));
     },
+    async settlement(chargeId) {
+      calls.push({ method: 'settlement', input: chargeId });
+      const intent = intents.get(chargeId.replace(/^ch_/, ''));
+      if (!intent) throw new Error('no such charge');
+      return {
+        currency: settleAs.currency,
+        amountCents: Math.round(intent.amountCents * settleAs.rate),
+      };
+    },
     async transfer(input, key) {
       calls.push({ method: 'transfer', key, input });
       if (input.destination === failTransfersTo) {
@@ -96,6 +107,9 @@ const fakeStripe = () => {
     count: (method: string) => calls.filter((c) => c.method === method).length,
     failTransfersTo: (account: string) => {
       failTransfersTo = account;
+    },
+    settleAs: (currency: string, rate: number) => {
+      settleAs = { currency, rate };
     },
   };
 };
@@ -464,6 +478,41 @@ describe('after the order is paid', () => {
       sourceChargeId: `ch_${(await paymentOf(order.orderId))?.intentId}`,
       transferGroup: order.orderId,
     });
+  });
+
+  it('transfers in the currency the charge settled in', async () => {
+    const { fake, order } = await paidOrder(2);
+    // A CAD platform charging USD: the charge settles in CAD.
+    fake.settleAs('cad', 1.37);
+    const handlers = createPaymentHandlers({
+      gateway: fake.gateway,
+      feeBps: 1_000,
+      accounts: { connectedAccount: async () => 'acct_cad' },
+    });
+    await handlers.OrderPaid(
+      event('OrderPaid', {
+        orderId: order.orderId,
+        shopOrders: order.shopOrders,
+      }),
+      ctx
+    );
+    const transfers = (await paymentOf(order.orderId))?.transfers ?? [];
+    // Shares 1,005 and 2,005 USD cents; vendors get 904 and 1,804 USD
+    // cents, sent as CAD at the charge's rate, rounded down.
+    expect(
+      transfers.map((t) => [
+        t.amountCents,
+        t.transferCurrency,
+        t.transferAmountCents,
+      ])
+    ).toEqual([
+      [904, 'cad', 1_238],
+      [1_804, 'cad', 2_471],
+    ]);
+    const sent = fake.calls.filter((c) => c.method === 'transfer');
+    expect(sent.map((c) => (c.input as { currency: string }).currency)).toEqual(
+      ['cad', 'cad']
+    );
   });
 
   it('records a refused transfer and still pays the other vendors', async () => {

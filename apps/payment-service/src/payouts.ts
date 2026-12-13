@@ -51,6 +51,15 @@ export const createPaymentHandlers = ({
       return;
     }
     const done = new Set(payment.transfers.map((t) => t.shopOrderId));
+    // Transfers are in the currency the charge settled in. If that differs
+    // from the order's, each share is converted at the charge's own rate
+    // (settled / charged), rounded down: the platform absorbs the
+    // fraction of a cent rather than over-paying.
+    const settled = await gateway.settlement(payment.chargeId);
+    const toSettled = (cents: number) =>
+      settled.currency === payment.currency
+        ? cents
+        : Math.floor((cents * settled.amountCents) / payment.amountCents);
 
     for (const share of order.shopOrders) {
       if (done.has(share.shopOrderId)) continue;
@@ -62,6 +71,8 @@ export const createPaymentHandlers = ({
         amountCents,
         feeCents,
         destination,
+        transferCurrency: settled.currency,
+        transferAmountCents: toSettled(amountCents),
         at: new Date(),
       };
 
@@ -73,14 +84,14 @@ export const createPaymentHandlers = ({
           status: 'skipped',
           reason: 'Vendor has no connected Stripe account',
         };
-      } else if (amountCents === 0) {
+      } else if (base.transferAmountCents === 0) {
         record = { ...base, status: 'skipped', reason: 'Nothing to transfer' };
       } else {
         try {
           const transfer = await gateway.transfer(
             {
-              amountCents,
-              currency: payment.currency,
+              amountCents: base.transferAmountCents,
+              currency: settled.currency,
               destination,
               sourceChargeId: payment.chargeId,
               transferGroup: order.orderId,
