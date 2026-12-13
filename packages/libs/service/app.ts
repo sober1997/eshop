@@ -158,11 +158,16 @@ export const startServer = (
     port,
     host,
     logger,
+    beforeClose = () => undefined,
     onShutdown = async () => undefined,
   }: {
     port: number;
     host: string;
     logger: Logger;
+    // Runs first, before the server stops accepting connections: close
+    // long-lived connections (WebSockets) here, or the server waits for
+    // them until the shutdown timeout.
+    beforeClose?: () => void;
     onShutdown?: () => Promise<unknown>;
   }
 ): Server => {
@@ -186,6 +191,7 @@ export const startServer = (
     }, SHUTDOWN_TIMEOUT_MS);
     forceExit.unref();
 
+    beforeClose();
     server.close(async () => {
       try {
         await onShutdown();
