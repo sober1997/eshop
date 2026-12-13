@@ -9,11 +9,17 @@ import {
 } from '@packages/libs/config';
 import prisma from '@packages/libs/prisma';
 import redis from '@packages/libs/redis';
-import { createProducer, startOutboxRelay } from '@packages/libs/kafka';
+import { topics, type PaymentSucceeded } from '@packages/libs/events';
+import {
+  createProducer,
+  keepConsumerRunning,
+  startOutboxRelay,
+} from '@packages/libs/kafka';
 import { startServer } from '@packages/libs/service/app';
 import { createOrderApp } from './app';
 import { scheduleOrderExpiry } from './jobs/expire-orders.job';
 import { SOURCE } from './orders/events';
+import { applyPayment, PAYMENTS_CONSUMER } from './orders/lifecycle.service';
 
 const config = loadEnv({
   ...httpEnv,
@@ -44,12 +50,29 @@ const relay = startOutboxRelay({
   registry,
 });
 
+// Orders become PAID when payment-service reports a confirmed payment.
+// Like the relay, this does not gate readiness: with Kafka down, checkout
+// and order history keep working and payments are applied once it is back.
+const payments = keepConsumerRunning({
+  groupId: PAYMENTS_CONSUMER,
+  topics: [topics.payments],
+  handlers: {
+    PaymentSucceeded: async (event) => {
+      await applyPayment(event.id, event.data as PaymentSucceeded);
+    },
+  },
+  producer,
+  logger,
+  registry,
+});
+
 startServer(app, {
   port: config.PORT,
   host: config.HOST,
   logger,
   onShutdown: async () => {
     expiry.stop();
+    await payments.stop();
     await relay.stop();
     await producer.disconnect();
     await Promise.all([prisma.$disconnect(), redis.quit()]);

@@ -2,8 +2,12 @@ import prisma from '@packages/libs/prisma';
 import { AppError, NotFoundError } from '@packages/error-handler';
 import type {
   OrderCancelled,
+  OrderPaid,
+  OrderPaymentRejected,
+  PaymentSucceeded,
   ShopOrderStatusChanged,
 } from '@packages/libs/events';
+import { processOnce } from '@packages/libs/kafka/dedupe';
 import {
   canTransition,
   rollUp,
@@ -104,6 +108,79 @@ export const cancelOrder = async (
     throw invalidTransition(updated.status, 'CANCELLED');
   return updated;
 };
+
+// processed_events name for payment events.
+export const PAYMENTS_CONSUMER = 'order-payments';
+
+// Applies a confirmed payment (PaymentSucceeded from payment-service):
+// PENDING -> PAID for the order and its shop orders, plus OrderPaid, in
+// one transaction that also records the event id (a redelivery is a
+// no-op).
+//
+// The update is conditional on the order still being PENDING. If the
+// payment timeout cancelled it first (the customer paid in the last
+// seconds), or the amount does not match, the order is not touched and
+// OrderPaymentRejected asks payment-service to refund instead: money is
+// never kept for an order that will not be fulfilled.
+export const applyPayment = (eventId: string, payment: PaymentSucceeded) =>
+  processOnce(PAYMENTS_CONSUMER, eventId, async (tx) => {
+    const order = await tx.orders.findUnique({
+      where: { id: payment.orderId },
+      include: orderInclude,
+    });
+    if (!order) throw new Error(`payment for unknown order ${payment.orderId}`);
+    if (order.status === 'PAID') return; // already applied
+
+    const paidAt = new Date(payment.paidAt);
+    const change = {
+      status: 'PAID' as const,
+      at: paidAt,
+      by: 'system',
+      reason: `Payment ${payment.paymentIntentId}`,
+    };
+    const { count } =
+      payment.amountCents === order.totalCents
+        ? await tx.orders.updateMany({
+            where: { id: order.id, status: 'PENDING' },
+            data: { status: 'PAID', paidAt, history: { push: change } },
+          })
+        : { count: 0 };
+
+    if (count === 0) {
+      const rejected: OrderPaymentRejected = {
+        orderId: order.id,
+        userId: order.userId,
+        paymentIntentId: payment.paymentIntentId,
+        amountCents: payment.amountCents,
+        orderStatus: order.status,
+      };
+      await tx.outbox_events.create({
+        data: orderEvent(order.id, 'OrderPaymentRejected', rejected),
+      });
+      return;
+    }
+
+    await tx.shop_orders.updateMany({
+      where: { orderId: order.id, status: 'PENDING' },
+      data: { status: 'PAID', history: { push: change } },
+    });
+    const paid: OrderPaid = {
+      orderId: order.id,
+      userId: order.userId,
+      totalCents: order.totalCents,
+      currency: order.currency,
+      paidAt: paidAt.toISOString(),
+      shopOrders: order.shopOrders.map((s) => ({
+        shopOrderId: s.id,
+        shopId: s.shopId,
+        totalCents: s.totalCents,
+      })),
+      lines: orderLines(order.shopOrders),
+    };
+    await tx.outbox_events.create({
+      data: orderEvent(order.id, 'OrderPaid', paid),
+    });
+  });
 
 // Moves one vendor's part of an order along (SHIPPED, then DELIVERED) and
 // updates the parent order's overall status in the same transaction.
