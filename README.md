@@ -1,29 +1,118 @@
 # Eshop
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+Eshop is a multi-vendor marketplace. Customers browse and search a shared
+catalog, check out one cart containing products from several shops, and pay
+once through Stripe Connect; each vendor gets their share, less a platform
+fee, and sees the sale arrive live on their dashboard. It is built as
+Node.js (TypeScript, Express) microservices behind an API gateway, with
+MongoDB as the database, Redis for caching, carts, sessions and rate
+limits, Kafka for asynchronous workflows through a transactional outbox,
+Socket.IO for live updates, and two Next.js frontends. `docker compose up`
+runs all of it locally, and the same images run on Kubernetes.
 
-✨ Your new, shiny [Nx workspace](https://nx.dev) is almost ready ✨.
+## Architecture
 
-[Learn more about this workspace setup and its capabilities](https://nx.dev/nx-api/node?utm_source=nx_project&amp;utm_medium=readme&amp;utm_campaign=nx_projects) or run `npx nx graph` to visually explore what was created. Now, let's get you up to speed!
+```
+ Browser: storefront :3000 · seller dashboard :3001
+    │  REST /api/v1/*             WebSocket /socket.io
+    ▼
+ api-gateway :8080   routing · Redis rate limit · timeouts → 502/504 · request IDs · merged OpenAPI
+    │
+    ├── auth-service :6001        customers, vendors, admins · JWT access + rotating refresh tokens
+    ├── product-service :6003     catalog · images (S3) · Redis product cache · semantic search
+    ├── order-service :6005       Redis cart · checkout transaction · order state machine · expiry
+    ├── payment-service :6007     Stripe Connect · signed webhooks · vendor transfers · refunds
+    └── realtime-service :6008    Socket.IO + Redis adapter · order status and vendor stats
+                                  │
+          ┌───────────── Kafka (order-, payment-, inventory-, analytics-, users-events) ─────────────┐
+          │  written through a transactional outbox · consumers deduplicate · failures go to a DLQ   │
+          └──────────────────────────────────────────────────────────────────────────────────────────┘
+          notification-service :6006   order and low-stock emails
+          analytics-service :6004      per-shop daily sales, product and user activity
 
-## Finish your CI setup
-
-[Click here to finish setting up your workspace!](https://cloud.nx.app/connect/V7zru8lRmZ)
-
-
-## Run tasks
-
-To run the dev server for your app, use:
-
-```sh
-npx nx serve auth-service
+ MongoDB replica set (transactions, Atlas Vector Search) · Redis · Kafka · S3 (SeaweedFS) · SMTP (Mailpit)
 ```
 
-To create a production bundle:
+Service boundaries, the checkout request flow, the event flow and the
+design decisions (overselling, idempotency, cache invalidation, outbox)
+are explained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Services | Node.js 24, TypeScript, Express, Nx monorepo, webpack |
+| API | REST under `/api/v1`, zod validation, OpenAPI 3.1 and Swagger UI generated from the route schemas, one error format |
+| Database | MongoDB (replica set): Prisma plus the native driver for transactions and aggregations, JSON-schema validators, migrate-mongo migrations, indexes checked with `explain()` |
+| Cache and state | Redis: product cache (cache-aside, TTL), carts, refresh tokens, idempotency keys, rate limits, Socket.IO adapter, leader lease |
+| Messaging | Apache Kafka (kafkajs): transactional outbox, idempotent consumers, dead-letter topics |
+| Real time | Socket.IO with the Redis adapter |
+| Payments | Stripe Connect (test mode): separate charges and transfers, platform fee |
+| AI | Semantic product search: all-MiniLM-L6-v2 embeddings (local, or any OpenAI-compatible API) and Atlas Vector Search, with keyword fallback |
+| Frontend | Next.js 16, React, TanStack Query, Tailwind |
+| Testing | Jest, Testcontainers (MongoDB, Redis, Kafka), load-test scripts (Node.js) |
+| Delivery | Multi-stage Docker images, docker compose, Kubernetes (Kustomize, kind), GitHub Actions to GHCR |
+| Observability | pino structured logs with request IDs, `/healthz` and `/readyz`, Prometheus `/metrics` |
+
+## Features
+
+- **Accounts:** customer and vendor sign-up with email OTP, Google
+  sign-in, JWT access tokens with rotating refresh tokens, password reset,
+  admin role, rate-limited login.
+- **Catalog:** vendors manage their own products and images, admins manage
+  all; categories; pagination, sorting, price and category filters;
+  keyword search; natural-language semantic search and "similar products".
+- **Cart and checkout:** a persistent cart per user; checkout in one
+  MongoDB transaction that reserves stock with a conditional update (no
+  overselling, proven by a concurrent test), creates the order and one
+  sub-order per vendor, and records the `OrderPlaced` event; idempotency
+  keys on order creation and payment.
+- **Orders:** `PENDING → PAID → SHIPPED → DELIVERED`, with `CANCELLED`
+  and automatic cancellation of unpaid orders (stock is released).
+- **Payments:** one Stripe charge per order, a transfer to each vendor's
+  connected account when it is paid, refunds on cancellation, signature
+  verified webhooks processed once.
+- **Real time:** customers watch their order status change; vendors see
+  new orders and daily sales update live.
+- **Vendor and admin dashboards:** vendor orders and fulfilment, sales
+  analytics, Stripe onboarding; admin product and order management and
+  sales reports built with aggregation pipelines.
+
+## Quick start
 
 ```sh
-npx nx build auth-service
+cp .env.example .env              # local defaults; add Stripe test keys to try payments
+docker compose up -d --build
+docker compose run --rm migrate npm run db:seed   # optional demo data
 ```
+
+Then open the storefront at http://localhost:3000, the seller dashboard
+at http://localhost:3001, the API docs at http://localhost:8080/docs and
+the captured emails at http://localhost:8025. Details below.
+
+## Benchmarks
+
+Each number below comes from a script in [benchmarks/](benchmarks), with
+the setup and raw results next to it. All were measured on one laptop.
+
+| What | Result | Details |
+|---|---|---|
+| Product cache: database reads per product-page request | 3.0 without the cache, 0.15–0.18 with it (about 94% fewer) at 20 concurrent clients | [benchmarks/cache](benchmarks/cache/RESULTS.md) |
+| WebSocket fan-out | 1,000 concurrent connections, none dropped; Kafka-to-client p99 60 ms across 2 replicas | [benchmarks/websocket](benchmarks/websocket/RESULTS.md) |
+| Kafka workflows | 13 cross-service workflows, 22 handlers, 6 consuming services | [benchmarks/kafka](benchmarks/kafka/WORKFLOWS.md) |
+
+## Development
+
+```sh
+npm install
+npm run infra:up                  # MongoDB, Redis, Kafka, S3, Mailpit in Docker
+npm run db:migrate && npm run db:seed
+npm run dev                       # every service and both frontends
+npm run typecheck && npm test && npm run test:integration
+```
+
+Interview-style questions about the design, answered from the code:
+[docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md).
 
 ## Run everything with Docker
 
@@ -202,59 +291,3 @@ certificate from the provider and set `KAFKA_SSL_CA_PATH` to the certificate
 file's path in the environment used to run the Kafka service and user UI.
 Certificate verification remains enabled; do not disable TLS verification to
 work around certificate errors.
-
-To see all available targets to run for a project, run:
-
-```sh
-npx nx show project auth-service
-```
-
-These targets are either [inferred automatically](https://nx.dev/concepts/inferred-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or defined in the `project.json` or `package.json` files.
-
-[More about running tasks in the docs &raquo;](https://nx.dev/features/run-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Add new projects
-
-While you could add new projects to your workspace manually, you might want to leverage [Nx plugins](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) and their [code generation](https://nx.dev/features/generate-code?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) feature.
-
-Use the plugin's generator to create new projects.
-
-To generate a new application, use:
-
-```sh
-npx nx g @nx/node:app demo
-```
-
-To generate a new library, use:
-
-```sh
-npx nx g @nx/node:lib mylib
-```
-
-You can use `npx nx list` to get a list of installed plugins. Then, run `npx nx list <plugin-name>` to learn about more specific capabilities of a particular plugin. Alternatively, [install Nx Console](https://nx.dev/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) to browse plugins and generators in your IDE.
-
-[Learn more about Nx plugins &raquo;](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) | [Browse the plugin registry &raquo;](https://nx.dev/plugin-registry?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-
-[Learn more about Nx on CI](https://nx.dev/ci/intro/ci-with-nx#ready-get-started-with-your-provider?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Install Nx Console
-
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
-
-[Install Nx Console &raquo;](https://nx.dev/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Useful links
-
-Learn more:
-
-- [Learn more about this workspace setup](https://nx.dev/nx-api/node?utm_source=nx_project&amp;utm_medium=readme&amp;utm_campaign=nx_projects)
-- [Learn about Nx on CI](https://nx.dev/ci/intro/ci-with-nx?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Releasing Packages with Nx release](https://nx.dev/features/manage-releases?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [What are Nx plugins?](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-And join the Nx community:
-- [Discord](https://go.nx.dev/community)
-- [Follow us on X](https://twitter.com/nxdevtools) or [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [Our Youtube channel](https://www.youtube.com/@nxdevtools)
-- [Our blog](https://nx.dev/blog?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
