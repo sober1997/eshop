@@ -59,3 +59,6 @@ out
 
 certs/
 !.env.example
+
+# Downloaded embedding models (transformers.js)
+.cache/
