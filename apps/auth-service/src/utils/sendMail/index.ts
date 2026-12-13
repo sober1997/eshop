@@ -18,17 +18,16 @@ const transporter = nodemailer.createTransport({
 const fromAddress =
   process.env.SMTP_FROM ?? smtpUser ?? 'no-reply@eshop.local';
 
-// Render an EJS email template
+// Render an EJS email template. The templates are build assets, copied
+// next to the bundle (dist/.../assets), so they are found wherever the
+// service runs, including in its container.
 const renderEmailTemplate = async (
   templateName: string,
   data: Record<string, any>
 ): Promise<string> => {
   const templatePath = path.join(
-    process.cwd(),
-    'apps',
-    'auth-service',
-    'src',
-    'utils',
+    __dirname,
+    'assets',
     'email-templates',
     `${templateName}.ejs`
   );
