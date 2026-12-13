@@ -113,6 +113,30 @@ connected account (separate charges and transfers). To try it locally:
 
 Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined.
 
+## Semantic search (AI)
+
+`GET /api/v1/products/search?q=warm waterproof jacket under $100` ranks
+products by meaning, not shared words: product-service embeds each
+product's title, brand, category, tags and description, and MongoDB
+Atlas Vector Search finds the products nearest to the embedded query.
+Price phrases in the query become filters, applied together with category
+inside the vector search. `GET /api/v1/products/:slug/similar` powers "You
+may also like".
+
+- **Model:** all-MiniLM-L6-v2 runs inside product-service by default: no
+  API key and no cost. `EMBEDDINGS_PROVIDER=openai` uses any
+  OpenAI-compatible embeddings API instead (see `.env.example`).
+- **Vector store:** MongoDB itself. docker compose runs
+  `mongodb-atlas-local`, which includes Atlas Search; on MongoDB Atlas the
+  same index works unchanged.
+- **Indexing:** creating or editing a product queues it; a background
+  indexer embeds the queue in batches (the seeded catalog of about 2,000
+  products took about 30 seconds on a laptop CPU). `npm run search:reindex`
+  queues products again, for example after switching models.
+- **Fallback:** if the model fails or takes over 1.5 s, the same query runs
+  as a keyword search and the response's `meta.mode` says `keyword`. Query
+  embeddings are cached in Redis.
+
 ## Kafka TLS
 
 The Kafka client verifies the broker certificate by default. If your broker
