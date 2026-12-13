@@ -23,6 +23,27 @@ import { MongoClient, type Db } from 'mongodb';
 export const startMongo = () => new MongoDBContainer('mongo:8.0').start();
 export const startRedis = () => new RedisContainer('redis:7.4-alpine').start();
 
+// MongoDB with Atlas Search and Vector Search (mongot), as in
+// docker-compose.yml. Slower to start than plain mongo, so only tests of
+// search use it. A single-node replica set: transactions work too.
+export const startAtlasLocal = async (): Promise<{
+  container: StartedTestContainer;
+  url: (database: string) => string;
+}> => {
+  const container = await new GenericContainer(
+    'mongodb/mongodb-atlas-local:8.0'
+  )
+    .withExposedPorts(27017)
+    .withWaitStrategy(Wait.forHealthCheck())
+    .withStartupTimeout(180_000)
+    .start();
+  return {
+    container,
+    url: (database) =>
+      `mongodb://${container.getHost()}:${container.getMappedPort(27017)}/${database}?directConnection=true`,
+  };
+};
+
 const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const server = createServer();

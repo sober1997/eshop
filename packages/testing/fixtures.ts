@@ -36,7 +36,9 @@ export const createProduct = async (
   db: Db,
   shopId: ObjectId,
   stock: number,
-  price = 25
+  price = 25,
+  // Any other fields (title, tags...), over the defaults.
+  fields: Record<string, unknown> = {}
 ) => {
   const _id = new ObjectId();
   const now = new Date();
@@ -63,6 +65,7 @@ export const createProduct = async (
     shopId,
     createdAt: now,
     updatedAt: now,
+    ...fields,
   });
   return _id.toString();
 };
