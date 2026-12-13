@@ -1,0 +1,42 @@
+# ingress-nginx. Each frontend has its own host and reaches the API on the
+# same origin (/api and /socket.io go to the gateway), so cookies are
+# first-party and no CORS preflight is needed.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eshop
+  annotations:
+    # WebSocket connections stay open; the default 60 s would cut them.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m # image uploads
+    # Socket.IO's long-polling fallback needs every request of a session
+    # to reach the same realtime pod.
+    nginx.ingress.kubernetes.io/affinity: cookie
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.localhost
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: { service: { name: api-gateway, port: { name: http } } }
+          - path: /socket.io
+            pathType: Prefix
+            backend: { service: { name: api-gateway, port: { name: http } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: user-ui, port: { name: http } } }
+    - host: seller.localhost
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: { service: { name: api-gateway, port: { name: http } } }
+          - path: /socket.io
+            pathType: Prefix
+            backend: { service: { name: api-gateway, port: { name: http } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: seller-ui, port: { name: http } } }

@@ -1,0 +1,25 @@
+# Applies database migrations. Run again after a release with new ones:
+#   kubectl -n eshop delete job migrate && kubectl apply -k <overlay>
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels: { app.kubernetes.io/name: migrate, app.kubernetes.io/part-of: eshop }
+spec:
+  backoffLimit: 10 # MongoDB may still be starting
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: migrate }
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: eshop/tools
+          command: ['npm', 'run', 'db:migrate']
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef: { name: eshop-config, key: DATABASE_URL }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
