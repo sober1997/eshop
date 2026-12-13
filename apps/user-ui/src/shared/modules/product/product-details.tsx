@@ -116,10 +116,6 @@ const ProductDetails = ({ productDetails }: { productDetails: any }) => {
     productDetails?.sizes?.[0] || ''
   );
   const [quantity, setQuantity] = useState(1);
-  const [priceRange, setPriceRange] = useState([
-    productDetails?.sale_price,
-    1199,
-  ]);
   const [recommendedProducts, setRecommendedProducts] = useState([]);
   const descriptionRef = React.useRef<HTMLDivElement>(null);
   const detailedDescription = (
@@ -158,28 +154,17 @@ const ProductDetails = ({ productDetails }: { productDetails: any }) => {
       100
   );
 
-  const fetchFilteredProducts = async () => {
-    try {
-      const query = new URLSearchParams();
-
-      query.set('minPrice', String(priceRange[0]));
-      query.set('maxPrice', String(priceRange[1]));
-      query.set('page', '1');
-      query.set('limit', '5');
-
-      const res = await axiosInstance.get(
-        `/api/v1/products?${query.toString()}`
-      );
-
-      setRecommendedProducts(res.data.data);
-    } catch (error) {
-      console.error('Failed to fetch fileter products', error);
-    }
-  };
-
+  // Nearest products by embedding (semantic similarity); the API falls back
+  // to the category's best sellers when embeddings are unavailable.
   useEffect(() => {
-    fetchFilteredProducts();
-  }, [priceRange]);
+    if (!productDetails?.slug) return;
+    axiosInstance
+      .get(`/api/v1/products/${productDetails.slug}/similar?limit=5`)
+      .then((res) => setRecommendedProducts(res.data.data))
+      .catch((error) =>
+        console.error('Failed to fetch similar products', error)
+      );
+  }, [productDetails?.slug]);
 
   useEffect(() => {
     const descriptionElement = descriptionRef.current;
