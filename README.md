@@ -78,10 +78,23 @@ describes, and a relay in the owning service publishes it. Consumers:
 
 | payment-service | 6007 | `order-events` | Stripe transfers to vendors on `OrderPaid`, refunds, cancels unpaid intents |
 | order-service | 6005 | `payment-events` | marks orders PAID on `PaymentSucceeded` |
+| realtime-service | 6008 | `order-events`, `payment-events`, `analytics-events` | pushes order status and live sales to browsers (Socket.IO) |
 
 A message that keeps failing goes to `<topic>.dlq`. After fixing the
 cause, `npm run kafka:replay-dlq -- --topic order-events [--group notifications]`
 puts it back; consumers skip events they have already processed.
+
+## Live updates (WebSocket)
+
+realtime-service pushes order status to customers and live orders and
+daily sales to vendors over Socket.IO, at `/socket.io` through the
+gateway. The handshake is authenticated like any request (access token in
+`auth.token` or the access cookie), and the server puts each connection in
+the rooms its account allows. With several replicas, the Redis adapter
+carries each message to every replica's connections.
+
+Load test (1,000 connections, delivery latency):
+[benchmarks/websocket](benchmarks/websocket/RESULTS.md).
 
 ## Payments (Stripe Connect, test mode)
 
