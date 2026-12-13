@@ -1,7 +1,12 @@
 import axios, { AxiosResponse } from "axios";
 
+// The browser calls the gateway at its public address (baked in at build
+// time). Server components call it at INTERNAL_API_URL when set: inside a
+// container or cluster, "localhost" is not the gateway.
 const axiosInstance = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_SERVER_URI,
+  baseURL:
+    (typeof window === "undefined" && process.env.INTERNAL_API_URL) ||
+    process.env.NEXT_PUBLIC_SERVER_URI,
   withCredentials: true,
 });
 
