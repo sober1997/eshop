@@ -102,7 +102,7 @@ const preventInlineWordBreaks = (root: HTMLElement) => {
 };
 
 const ProductDetails = ({ productDetails }: { productDetails: any }) => {
-  const { user, isLoading } = useUser();
+  const { user } = useUser();
   const location = useLocationTracking();
   const deviceInfo = useDeviceTracking();
   const [currentImage, setCurrentImage] = useState(

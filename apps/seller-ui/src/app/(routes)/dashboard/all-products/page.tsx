@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import {
-  BarChart,
   ChevronRight,
   Eye,
   Pencil,
@@ -20,7 +19,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useTable,
   stockFeatures,
-  type ColumnDef,
   flexRender,
 } from "@tanstack/react-table";
 import DeleteConfirmationModal from "apps/seller-ui/src/shared/components/modals/delete.confirmation.modal";
@@ -55,8 +53,6 @@ const restoreProduct = async (productId: string) => {
 const ProductList = () => {
   const queryClient = useQueryClient();
   const [globalFilter, setGlobalFilter] = useState("");
-  const [analyticsData, setAnalyticsData] = useState(null);
-  const [showAnalytics, setShowAnalytics] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
@@ -81,11 +77,6 @@ const ProductList = () => {
       setShowDeleteModal(false);
     },
   });
-
-  const openAnalytics = (product: Product) => {
-    setSelectedProduct(product);
-    setShowAnalytics(true);
-  };
 
   const openDeleteModal = (product: Product) => {
     setSelectedProduct(product);
@@ -184,15 +175,6 @@ const ProductList = () => {
               <Pencil size={18} />
             </Link>
 
-            {/* Analytics */}
-            <button
-              type="button"
-              className="text-green-400 hover:text-green-300 transition"
-              onClick={() => openAnalytics(row.original)}
-            >
-              <BarChart size={18} />
-            </button>
-
             {/* Delete */}
             <button
               type="button"
@@ -219,8 +201,6 @@ const ProductList = () => {
 
     onGlobalFilterChange: setGlobalFilter,
   });
-
-  const rows = table.getRowModel().rows;
 
   return (
     <div className="w-full min-h-screen p-8">

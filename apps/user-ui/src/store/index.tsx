@@ -21,12 +21,6 @@ export type Product = {
   selectedOptions?: { color?: string; size?: string };
 };
 
-type UserLocation = {
-  country: string;
-  city: string;
-  timestamp?: number;
-} | null;
-
 export const getCartItemKey = (product: Product) => {
   const color = encodeURIComponent(product.selectedOptions?.color ?? '');
   const size = encodeURIComponent(product.selectedOptions?.size ?? '');
