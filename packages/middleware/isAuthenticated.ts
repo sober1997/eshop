@@ -40,49 +40,54 @@ const loadAccount = async (claims: AccessClaims) =>
 const currentRole = (claims: AccessClaims, account: any): Role =>
   claims.role === 'seller' ? 'seller' : account.role;
 
+// Checks an access token the way every request is checked: signature and
+// expiry, session not revoked, account still exists with the same role.
+// Returns the claims and the account (without its password hash); throws
+// UnauthorizedError otherwise. Cost: a JWT signature check plus one Redis
+// MGET; MongoDB is read only on an account-cache miss. Also used for
+// WebSocket handshakes (realtime-service).
+export const authenticateToken = async (token: string | undefined) => {
+  if (!token) throw new UnauthorizedError('Access token missing');
+
+  const claims = verifyAccessToken(token);
+  if (!claims) throw new UnauthorizedError('Access token expired or invalid');
+
+  const state = await sessions.loadAuthState(claims);
+  if (state.revoked) throw new UnauthorizedError('Session revoked');
+
+  let account = state.cachedAccount;
+  if (!account) {
+    account = await loadAccount(claims);
+    if (!account) throw new UnauthorizedError('Account not found');
+    await sessions.cacheAccount(claims.role, claims.sub, account);
+  }
+
+  // A role change (e.g. admin revoked) ends existing sessions at once
+  // rather than when the token expires.
+  if (currentRole(claims, account) !== claims.role) {
+    throw new UnauthorizedError('Session out of date, please log in again');
+  }
+  return { claims, account };
+};
+
 // Authenticates the request and sets req.role, req.auth and req.user (for
-// customers/admins) or req.seller. Cost per request: a JWT signature check
-// plus one Redis MGET; MongoDB is read only on an account-cache miss.
+// customers/admins) or req.seller.
 const isAuthenticated = async (
   req: any,
   _res: Response,
   next: NextFunction
 ) => {
   try {
-    const token = readAccessToken(req);
-    if (!token) return next(new UnauthorizedError('Access token missing'));
-
-    const claims = verifyAccessToken(token);
-    if (!claims) {
-      return next(new UnauthorizedError('Access token expired or invalid'));
-    }
-
-    const state = await sessions.loadAuthState(claims);
-    if (state.revoked) return next(new UnauthorizedError('Session revoked'));
-
-    let account = state.cachedAccount;
-    if (!account) {
-      account = await loadAccount(claims);
-      if (!account) return next(new UnauthorizedError('Account not found'));
-      await sessions.cacheAccount(claims.role, claims.sub, account);
-    }
-
-    // A role change (e.g. admin revoked) ends existing sessions at once
-    // rather than when the token expires.
-    if (currentRole(claims, account) !== claims.role) {
-      return next(
-        new UnauthorizedError('Session out of date, please log in again')
-      );
-    }
-
+    const { claims, account } = await authenticateToken(readAccessToken(req));
     req.auth = claims;
     req.role = claims.role;
     if (claims.role === 'seller') req.seller = account;
     else req.user = account;
     return next();
   } catch (error) {
-    // Infrastructure failures are not authentication failures: report a
-    // 500 instead of a 401, which would log the user out.
+    // UnauthorizedError answers 401. Infrastructure failures are not
+    // authentication failures: they answer 500 instead of a 401, which
+    // would log the user out.
     return next(error);
   }
 };
