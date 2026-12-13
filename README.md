@@ -76,9 +76,29 @@ describes, and a relay in the owning service publishes it. Consumers:
 | analytics-service | 6004 | `order-events`, `users-events` | per-shop daily sales, product and user activity |
 | notification-service | 6006 | `order-events`, `inventory-events` | customer and vendor emails (Mailpit locally, `http://localhost:8025`) |
 
+| payment-service | 6007 | `order-events` | Stripe transfers to vendors on `OrderPaid`, refunds, cancels unpaid intents |
+| order-service | 6005 | `payment-events` | marks orders PAID on `PaymentSucceeded` |
+
 A message that keeps failing goes to `<topic>.dlq`. After fixing the
 cause, `npm run kafka:replay-dlq -- --topic order-events [--group notifications]`
 puts it back; consumers skip events they have already processed.
+
+## Payments (Stripe Connect, test mode)
+
+The platform charges the customer once per order; when the order is paid,
+each vendor's share less `PLATFORM_FEE_BPS` is transferred to their
+connected account (separate charges and transfers). To try it locally:
+
+1. Put your test keys in `.env`: `STRIPE_SECRET_KEY` and
+   `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
+2. Forward webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli)
+   and put the `whsec_...` it prints in `STRIPE_WEBHOOK_SECRET`:
+   `stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled --forward-to localhost:8080/api/v1/payments/webhooks/stripe`
+3. Vendors connect an account from the seller dashboard (Stripe's hosted
+   onboarding). Vendors without one are skipped: the platform holds their
+   share.
+
+Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined.
 
 ## Kafka TLS
 
