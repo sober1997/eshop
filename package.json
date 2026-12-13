@@ -10,7 +10,7 @@
     "typecheck": "node scripts/typecheck.mjs",
     "test": "nx run-many -t test --projects=shared,auth-service,product-service,order-service,notification-service,payment-service,realtime-service,api-gateway",
     "build:services": "nx run-many -t build --projects=auth-service,@eshop/product-service,@eshop/order-service,@eshop/api-gateway,analytics-service,notification-service,payment-service,realtime-service",
-    "infra:up": "docker compose up -d",
+    "infra:up": "docker compose up -d mongodb redis kafka kafka-init seaweedfs seaweedfs-init mailpit",
     "infra:down": "docker compose down",
     "db:migrate": "migrate-mongo up",
     "db:migrate:status": "migrate-mongo status",
