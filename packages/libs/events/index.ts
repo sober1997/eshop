@@ -12,6 +12,9 @@ export const topics = {
   // Storefront behaviour (views, cart adds), keyed by user id so one
   // user's events are consumed in order. Producer: user-ui.
   userActivity: 'users-events',
+  // Payment outcomes, keyed by order id. Producer: payment-service
+  // (outbox), from verified Stripe webhooks.
+  payments: 'payment-events',
 } as const;
 
 export type Topic = (typeof topics)[keyof typeof topics];
@@ -25,12 +28,24 @@ export type EventType =
   | 'OrderPaid'
   | 'OrderCancelled'
   | 'ShopOrderStatusChanged'
+  | 'OrderPaymentRejected'
+  | 'PaymentSucceeded'
+  | 'PaymentFailed'
   | 'LowStock'
   | 'UserActivity';
 
 export type OrderEventType = Extract<
   EventType,
-  'OrderPlaced' | 'OrderPaid' | 'OrderCancelled' | 'ShopOrderStatusChanged'
+  | 'OrderPlaced'
+  | 'OrderPaid'
+  | 'OrderCancelled'
+  | 'ShopOrderStatusChanged'
+  | 'OrderPaymentRejected'
+>;
+
+export type PaymentEventType = Extract<
+  EventType,
+  'PaymentSucceeded' | 'PaymentFailed'
 >;
 
 export type EventEnvelope<T = unknown> = {
@@ -110,6 +125,35 @@ export type OrderCancelled = {
   by: string;
   // Stock released back to these products.
   lines: OrderLine[];
+};
+
+// A payment succeeded for an order that can no longer be paid (it was
+// cancelled, typically by the payment timeout, while the customer was
+// paying). payment-service refunds it.
+export type OrderPaymentRejected = {
+  orderId: string;
+  userId: string;
+  paymentIntentId: string;
+  amountCents: number;
+  orderStatus: string;
+};
+
+export type PaymentSucceeded = {
+  orderId: string;
+  userId: string;
+  paymentIntentId: string;
+  // The charge the vendor transfers are funded from.
+  chargeId: string;
+  amountCents: number;
+  currency: string;
+  paidAt: string;
+};
+
+export type PaymentFailed = {
+  orderId: string;
+  userId: string;
+  paymentIntentId: string;
+  reason: string;
 };
 
 export type ShopOrderStatusChanged = {

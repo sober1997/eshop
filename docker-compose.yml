@@ -80,8 +80,9 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
-        for topic in order-events inventory-events users-events \
-                     order-events.dlq inventory-events.dlq users-events.dlq; do
+        for topic in order-events inventory-events users-events payment-events \
+                     order-events.dlq inventory-events.dlq users-events.dlq \
+                     payment-events.dlq; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
             --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done

@@ -242,6 +242,44 @@ model shop_daily_stats {
   @@unique([shopId, day])
 }
 
+// One vendor's share of a paid order, moved from the platform's Stripe
+// balance to the vendor's connected account (separate charges and
+// transfers). The platform keeps feeCents.
+type PaymentTransfer {
+  shopOrderId String @db.ObjectId
+  shopId String @db.ObjectId
+  amountCents Int
+  feeCents Int
+  // "paid", "skipped" (vendor has no connected account: the platform holds
+  // the money until they onboard) or "failed" (Stripe refused; see reason).
+  status String
+  transferId String?
+  destination String?
+  reason String?
+  at DateTime
+}
+
+// The payment for an order: one Stripe PaymentIntent per order, created by
+// payment-service and updated only from verified webhooks.
+model payments {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId String @unique @db.ObjectId
+  userId String @db.ObjectId
+  provider String @default("stripe")
+  intentId String @unique
+  amountCents Int
+  currency String
+  // "requires_payment", "succeeded", "failed", "cancelled" or "refunded".
+  status String
+  chargeId String?
+  failureReason String?
+  refundId String?
+  transfers PaymentTransfer[]
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model sellers {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   name String
