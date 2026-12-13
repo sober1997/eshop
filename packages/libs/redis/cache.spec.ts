@@ -87,4 +87,17 @@ describe('createCache', () => {
     expect(onError).toHaveBeenCalled();
     expect(await counts('t5')).toEqual({ hit: 0, miss: 0, error: 1 });
   });
+
+  it('reads through to the loader when disabled', async () => {
+    const redis = fakeRedis();
+    const cache = createCache({ redis: redis as never, name: 't6', ttlSeconds: 100, enabled: false });
+    const loader = jest.fn(async () => 'db');
+
+    await cache.getOrLoad('k', loader);
+    await cache.getOrLoad('k', loader);
+
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(redis.set).not.toHaveBeenCalled();
+  });
 });

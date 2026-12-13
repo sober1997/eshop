@@ -6,6 +6,9 @@ import type { Prisma } from 'prisma/generated/client';
 const logger = createLogger('product-service').child({ component: 'cache' });
 const onError = (err: unknown) =>
   logger.warn({ err }, 'cache unavailable, reading from MongoDB');
+// CACHE_ENABLED=false sends every read to MongoDB (benchmarks/cache
+// compares the two).
+const enabled = process.env.CACHE_ENABLED !== 'false';
 
 export type ProductDetail = Prisma.productsGetPayload<{
   include: { images: true; Shop: true };
@@ -21,10 +24,11 @@ export const productCache = createCache<ProductDetail>({
   ttlSeconds: 300,
   negativeTtlSeconds: 30,
   onError,
+  enabled,
 });
 
 // The category tree is read on every listing page and changed by admins.
 export const categoriesCache = createCache<{
   categories: string[];
   subCategories: Prisma.JsonValue;
-}>({ redis, name: 'categories', ttlSeconds: 3600, onError });
+}>({ redis, name: 'categories', ttlSeconds: 3600, onError, enabled });

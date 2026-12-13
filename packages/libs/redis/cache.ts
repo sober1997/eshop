@@ -38,6 +38,9 @@ export type CacheOptions = {
   // Fraction of the TTL added at random, e.g. 0.1 for up to +10%.
   jitter?: number;
   onError?: (err: unknown) => void;
+  // false: every read goes to the loader (the database). For measuring
+  // what the cache saves, and for ruling it out while debugging.
+  enabled?: boolean;
 };
 
 export const createCache = <T>({
@@ -47,6 +50,7 @@ export const createCache = <T>({
   negativeTtlSeconds = 30,
   jitter = 0.1,
   onError = () => undefined,
+  enabled = true,
 }: CacheOptions) => {
   const inFlight = new Map<string, Promise<T | null>>();
   const fullKey = (key: string) => `cache:${name}:${key}`;
@@ -84,6 +88,7 @@ export const createCache = <T>({
 
   return {
     async getOrLoad(key: string, loader: () => Promise<T | null>) {
+      if (!enabled) return loader();
       let cached: string | null;
       try {
         cached = await redis.get(fullKey(key));
