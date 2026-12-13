@@ -16,9 +16,9 @@
 //                   is requested 1/k as often as the first [1.0]
 //   --label         a name for this run in the output
 //
-// MongoDB reads are counted on the server (serverStatus: find and
-// aggregate commands) over the run, so they include everything the
-// service does, not only what the cache reports. The product cache is
+// MongoDB reads are counted on the server over the run (per-collection
+// counters for products, images and shops), so they include every read
+// the page needs, not only what the cache reports. The product cache is
 // emptied first, so every run starts cold. Needs DATABASE_URL and
 // REDIS_DATABASE_URI pointing at the same MongoDB and Redis as the service.
 import { MongoClient } from 'mongodb';
@@ -54,10 +54,18 @@ const random = () => {
 const mongo = new MongoClient(DATABASE_URL);
 const redis = new Redis(REDIS_DATABASE_URI);
 
+// Reads of the collections a product page is built from, counted by the
+// server (the `top` command: finds under "queries", aggregations under
+// "commands"). Other services' polling (outbox relays, jobs) touches
+// other collections and is left out.
+const PAGE_COLLECTIONS = ['products', 'images', 'shops'];
 const readCounters = async () => {
-  const status = await mongo.db('admin').command({ serverStatus: 1 });
-  const commands = status.metrics.commands;
-  return (commands.find?.total ?? 0) + (commands.aggregate?.total ?? 0);
+  const { totals } = await mongo.db('admin').command({ top: 1 });
+  const database = mongo.db().databaseName;
+  return PAGE_COLLECTIONS.reduce((sum, name) => {
+    const ns = totals[`${database}.${name}`];
+    return sum + (ns ? ns.queries.count + ns.commands.count : 0);
+  }, 0);
 };
 
 const percentile = (sorted, p) =>
