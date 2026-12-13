@@ -1,0 +1,27 @@
+# Keep the build context small and free of secrets and host builds.
+.git
+**/node_modules
+**/dist
+**/.next
+.nx
+.cache
+tmp
+out-tsc
+**/test-output
+coverage
+
+# Generated for the host OS; the images generate their own.
+prisma/generated
+
+# Secrets
+.env
+.env.*
+!.env.example
+certs
+
+# Not needed to build
+.vscode
+.idea
+k8s
+benchmarks
+*.log
