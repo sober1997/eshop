@@ -25,6 +25,63 @@ To create a production bundle:
 npx nx build auth-service
 ```
 
+## Run everything with Docker
+
+```sh
+docker compose up -d --build
+docker compose run --rm migrate npm run db:seed   # optional demo catalog
+```
+
+This starts MongoDB (with vector search), Redis, Kafka, S3-compatible
+storage and Mailpit, applies the migrations, and runs every service, the
+gateway on http://localhost:8080, the storefront on http://localhost:3000
+and the seller dashboard on http://localhost:3001. Emails land in Mailpit
+at http://localhost:8025. If port 8080 is taken, set `GATEWAY_PORT` (the
+frontends are built with that address). Stripe keys and JWT secrets are
+read from `.env` when present; local-only defaults apply otherwise.
+
+Images: one multi-stage Dockerfile for the Node.js services
+([docker/service.Dockerfile](docker/service.Dockerfile)) and one for the
+Next.js frontends ([docker/next.Dockerfile](docker/next.Dockerfile)). A
+service image holds its webpack bundle and only the packages that bundle
+requires ([scripts/docker/runtime-deps.mjs](scripts/docker/runtime-deps.mjs)),
+and runs as a non-root user.
+
+To work on the services on the host instead, start only the
+infrastructure with `npm run infra:up`.
+
+## Kubernetes (kind)
+
+```sh
+k8s/kind/up.sh     # needs docker, kind and kubectl
+```
+
+creates a local [kind](https://kind.sigs.k8s.io) cluster with ingress-nginx
+and metrics-server, builds and loads the images, and applies
+[k8s/overlays/kind](k8s/overlays/kind): the storefront is then at
+http://shop.localhost and the seller dashboard at http://seller.localhost.
+
+- [k8s/base](k8s/base): a Deployment and Service per service with
+  readiness (`/readyz`) and liveness (`/healthz`) probes, resource limits
+  and non-root containers; a ConfigMap; the migration Job; an Ingress that
+  sends `/api` and `/socket.io` to the gateway on each frontend's host; and
+  CPU HorizontalPodAutoscalers for the gateway, catalog, orders and
+  realtime services.
+- [k8s/overlays/kind](k8s/overlays/kind): in-cluster MongoDB, Redis, Kafka,
+  SeaweedFS and Mailpit, plus local-only Secrets. A cloud overlay would
+  replace these with managed services (Atlas, ElastiCache, MSK, S3) and
+  real secrets.
+
+## CI/CD
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and
+pull request: type checks, unit tests, integration tests (Testcontainers:
+MongoDB, Redis, Kafka), migrations on an empty database with index-plan
+checks, service and frontend builds, and validation of the compose file
+and the rendered Kubernetes manifests (kubeconform). It then builds every
+image; on `main` the images are pushed to GitHub Container Registry
+(`ghcr.io/<owner>/<repo>/<image>`), tagged with the commit SHA.
+
 ## Google sign-in
 
 Create a Google OAuth client ID for a web application and add the user UI's
