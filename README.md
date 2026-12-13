@@ -112,7 +112,8 @@ npm run typecheck && npm test && npm run test:integration
 ```
 
 Interview-style questions about the design, answered from the code:
-[docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md).
+[docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md). Resume bullets backed
+by the benchmarks: [docs/RESUME.md](docs/RESUME.md).
 
 ## Run everything with Docker
 
