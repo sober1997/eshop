@@ -3,15 +3,15 @@
 import Link from "next/link";
 import {
   ArrowLeft,
-  CreditCard,
   Loader2,
-  MapPin,
   Minus,
   Plus,
   ShoppingBag,
   Trash2,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
+import { syncCartToServer } from "apps/user-ui/src/lib/cart-sync";
 import ProductActionDialog from "apps/user-ui/src/shared/components/cards/product-action-dialog";
 import useDeviceTracking from "apps/user-ui/src/hooks/useDeviceTracking";
 import useLocationTracking from "apps/user-ui/src/hooks/useLocationTracking";
@@ -32,11 +32,31 @@ const CartPage = () => {
   const removeFromCart = useStore((state) => state.removeFromCart);
   const updateCartQuantity = useStore((state) => state.updateCartQuantity);
   const [itemToRemove, setItemToRemove] = useState<Product | null>(null);
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("");
   const closeRemoveDialog = useCallback(() => setItemToRemove(null), []);
-  const [couponCode, setCouponCode] = useState("");
-  const [loading] = useState(false);
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+
+  // Checkout runs on the server's cart: copy this one there first. Guests
+  // sign in first and come back.
+  const proceedToCheckout = async () => {
+    if (!user) {
+      router.push("/login?next=/cart");
+      return;
+    }
+    setLoading(true);
+    setCheckoutError("");
+    try {
+      await syncCartToServer(cart);
+      router.push("/checkout");
+    } catch (error: any) {
+      setCheckoutError(
+        error?.response?.data?.error?.message ??
+          "Could not prepare checkout, please try again.",
+      );
+      setLoading(false);
+    }
+  };
 
   const itemCount = cart.reduce(
     (total, item) => total + (item.quantity ?? 1),
@@ -318,95 +338,20 @@ const CartPage = () => {
                 your order.
               </p>
 
-              <div className="my-5 border-t border-slate-200" />
-
-              <div className="mb-4">
-                <h4 className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-slate-600">
-                  Have a Coupon?
-                </h4>
-                <div className="flex">
-                  <input
-                    type="text"
-                    value={couponCode}
-                    onChange={(e: any) => setCouponCode(e.target.value)}
-                    placeholder="Enter coupon code"
-                    className="w-full p-2 border border-gray-200 rounded-l-md focus:outline-none focus:border-blue-500"
-                  ></input>
-                  <button
-                    className="bg-blue-500 cursor-pointer text-white px-4 rounded-r-md hover:bg-blue-600 transition-all"
-                  >
-                    Apply
-                  </button>
-                  {/* {error && (
-                    <p className="text-sm pt-2 text-red-500">{error}</p>
-                  )} */}
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="delivery-address"
-                    className="flex items-center gap-2 text-sm font-semibold text-slate-800"
-                  >
-                    <MapPin size={16} aria-hidden="true" />
-                    Delivery address
-                  </label>
-                  <textarea
-                    id="delivery-address"
-                    rows={3}
-                    value={deliveryAddress}
-                    onChange={(event) => {
-                      setDeliveryAddress(event.target.value);
-                    }}
-                    placeholder="Enter your street address, city, and postal code"
-                    className="mt-2 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  />
-                  <p className="mt-1 text-xs text-slate-500">
-                    Saved delivery addresses aren’t available yet.
-                  </p>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="payment-method"
-                    className="flex items-center gap-2 text-sm font-semibold text-slate-800"
-                  >
-                    <CreditCard size={16} aria-hidden="true" />
-                    Payment method
-                  </label>
-                  <select
-                    id="payment-method"
-                    value={paymentMethod}
-                    onChange={(event) => {
-                      setPaymentMethod(event.target.value);
-                    }}
-                    className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-                    <option value="">Choose a payment method</option>
-                    <option value="card">Online Payment</option>
-                    <option value="cash-on-delivery">Cash on delivery</option>
-                  </select>
-                </div>
-              </div>
-
               <button
                 type="button"
                 disabled={loading}
+                onClick={proceedToCheckout}
                 className="mt-5 min-h-12 w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:bg-slate-300"
               >
                 {loading && <Loader2 className="h-5 w-5 animate-spin" />}
-                {loading ? "Redirecting..." : "Proceed to Checkout"}
+                {loading ? "Preparing checkout..." : "Proceed to Checkout"}
               </button>
-              {/* {checkoutNotice && (
-                <p
-                  role="status"
-                  className="mt-3 rounded-lg bg-blue-50 p-3 text-xs leading-5 text-blue-800"
-                >
-                  Checkout is a preview only. Order placement and payment
-                  processing are not set up yet.
+              {checkoutError && (
+                <p role="alert" className="mt-3 text-sm text-red-600">
+                  {checkoutError}
                 </p>
-              )} */}
+              )}
             </aside>
           </div>
         )}
