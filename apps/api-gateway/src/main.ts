@@ -1,5 +1,6 @@
 import type { NextFunction, Response } from 'express';
 import proxy from 'express-http-proxy';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import { z } from 'zod';
 import { httpEnv, loadEnv, redisEnv } from '@packages/libs/config';
 import { errorBody } from '@packages/error-handler/error-middleware';
@@ -22,6 +23,7 @@ const config = loadEnv({
   PRODUCT_SERVICE_URL: z.string().url().default('http://localhost:6003'),
   ORDER_SERVICE_URL: z.string().url().default('http://localhost:6005'),
   PAYMENT_SERVICE_URL: z.string().url().default('http://localhost:6007'),
+  REALTIME_SERVICE_URL: z.string().url().default('http://localhost:6008'),
   // Requests per client IP per window, across all gateway replicas.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
@@ -98,6 +100,33 @@ const upstreams: Record<Upstream, ReturnType<typeof forwardTo>> = {
   payment: forwardTo(config.PAYMENT_SERVICE_URL),
 };
 
+// Socket.IO (WebSocket, with long polling as the fallback) to
+// realtime-service, which authenticates the handshake itself. The upgrade
+// is proxied below; polling requests pass the rate limiter above.
+const realtimeProxy = createProxyMiddleware({
+  target: config.REALTIME_SERVICE_URL,
+  pathFilter: '/socket.io',
+  ws: true,
+  on: {
+    error: (err, _req, res) => {
+      logger.error({ err }, 'realtime upstream failed');
+      // For a WebSocket upgrade, res is the raw socket: close it.
+      if (!('setHeader' in res)) return void res.destroy();
+      if (!res.headersSent)
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify(
+          errorBody(
+            'UPSTREAM_UNAVAILABLE',
+            'The service is temporarily unavailable, please try again'
+          )
+        )
+      );
+    },
+  },
+});
+app.use(realtimeProxy);
+
 // Paths no service owns fall through to the standard 404.
 app.use((req, res, next) => {
   const upstream = resolveUpstream(req.path);
@@ -107,9 +136,10 @@ app.use((req, res, next) => {
 
 finishServiceApp(app);
 
-startServer(app, {
+const server = startServer(app, {
   port: config.PORT,
   host: config.HOST,
   logger,
   onShutdown: () => redis.quit(),
 });
+server.on('upgrade', realtimeProxy.upgrade);
