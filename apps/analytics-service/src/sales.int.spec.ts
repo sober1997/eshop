@@ -13,6 +13,17 @@ import type { Tx } from '@packages/libs/prisma/transaction';
 // Per-shop daily stats and activity analytics against a real MongoDB,
 // with every event delivered twice: the counters must still be exact.
 
+// What a handler is told about the event it applies.
+const causeOf = (event: {
+  id: string;
+  type: string;
+  data: { orderId: string };
+}) => ({
+  eventId: event.id,
+  type: event.type,
+  orderId: event.data.orderId,
+});
+
 let mongo: StartedMongoDBContainer;
 let client: MongoClient;
 let db: Db;
@@ -108,9 +119,11 @@ describe('shop daily stats', () => {
     });
 
     await deliverRepeatedly(placed, (tx) =>
-      sales.onOrderPlaced(tx, placed.data, placed.occurredAt)
+      sales.onOrderPlaced(tx, placed.data, placed.occurredAt, causeOf(placed))
     );
-    await deliverRepeatedly(paid, (tx) => sales.onOrderPaid(tx, paid.data));
+    await deliverRepeatedly(paid, (tx) =>
+      sales.onOrderPaid(tx, paid.data, causeOf(paid))
+    );
 
     // Placed late on the 10th, paid early on the 11th (UTC).
     expect(await statsOf(shopA, '2026-12-10')).toMatchObject({
@@ -137,6 +150,25 @@ describe('shop daily stats', () => {
         .findOne({ productId: new ObjectId(productA) })
     ).toMatchObject({ purchases: 2 });
 
+    // Each change announced the shop's new totals once (not once per
+    // delivery), in the same transaction.
+    const updates = await db
+      .collection('outbox_events')
+      .find({ type: 'ShopStatsUpdated', 'payload.data.cause.orderId': orderId })
+      .toArray();
+    expect(updates).toHaveLength(4);
+    expect(
+      updates.find(
+        (u) => u.key === shopA && u.payload.data.cause.type === 'OrderPaid'
+      )?.payload.data
+    ).toMatchObject({
+      shopId: shopA,
+      day: '2026-12-11',
+      ordersPaid: 1,
+      revenueCents: 2000,
+    });
+    expect(updates.every((u) => u.topic === 'analytics-events')).toBe(true);
+
     const cancelled = {
       ...envelope('OrderCancelled', {
         orderId: randomUUID(),
@@ -148,7 +180,12 @@ describe('shop daily stats', () => {
       occurredAt: '2026-12-11T10:00:00.000Z',
     };
     await deliverRepeatedly(cancelled, (tx) =>
-      sales.onOrderCancelled(tx, cancelled.data, cancelled.occurredAt)
+      sales.onOrderCancelled(
+        tx,
+        cancelled.data,
+        cancelled.occurredAt,
+        causeOf(cancelled)
+      )
     );
     expect(await statsOf(shopA, '2026-12-11')).toMatchObject({
       ordersCancelled: 1,
@@ -186,7 +223,12 @@ describe('shop daily stats', () => {
       for (let attempt = 1; ; attempt++) {
         try {
           return await processOnce('analytics', event.id, (tx) =>
-            sales.onOrderPlaced(tx, event.data, event.occurredAt)
+            sales.onOrderPlaced(
+              tx,
+              event.data,
+              event.occurredAt,
+              causeOf(event)
+            )
           );
         } catch (error) {
           if (attempt >= 5) throw error;

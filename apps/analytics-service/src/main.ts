@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { httpEnv, kafkaEnv, loadEnv, mongoEnv } from '@packages/libs/config';
+import {
+  httpEnv,
+  kafkaEnv,
+  loadEnv,
+  mongoEnv,
+  redisEnv,
+} from '@packages/libs/config';
 import type {
   OrderCancelled,
   OrderPaid,
@@ -11,9 +17,11 @@ import {
   createProducer,
   keepConsumerRunning,
   processOnce,
+  startOutboxRelay,
   type EventHandler,
 } from '@packages/libs/kafka';
 import prisma from '@packages/libs/prisma';
+import redis from '@packages/libs/redis';
 import type { Tx } from '@packages/libs/prisma/transaction';
 import {
   createServiceApp,
@@ -21,12 +29,19 @@ import {
   startServer,
 } from '@packages/libs/service/app';
 import { recordActivity } from './activity';
-import { onOrderCancelled, onOrderPaid, onOrderPlaced } from './sales';
+import {
+  onOrderCancelled,
+  onOrderPaid,
+  onOrderPlaced,
+  SOURCE,
+  type Cause,
+} from './sales';
 
 const config = loadEnv({
   ...httpEnv,
   ...mongoEnv,
   ...kafkaEnv,
+  ...redisEnv,
   PORT: z.coerce.number().int().default(6004),
 });
 
@@ -38,11 +53,16 @@ const CONSUMER = 'analytics';
 // transaction, so a redelivered event is skipped.
 const once =
   <T>(
-    apply: (tx: Tx, data: T, occurredAt: string) => Promise<void>
+    apply: (tx: Tx, data: T, occurredAt: string, cause: Cause) => Promise<void>
   ): EventHandler =>
   async (event, { logger }) => {
+    const cause = {
+      eventId: event.id,
+      type: event.type,
+      orderId: (event.data as { orderId?: string }).orderId ?? '',
+    };
     const applied = await processOnce(CONSUMER, event.id, (tx) =>
-      apply(tx, event.data as T, event.occurredAt)
+      apply(tx, event.data as T, event.occurredAt, cause)
     );
     if (!applied) logger.debug('event already processed');
   };
@@ -50,7 +70,9 @@ const once =
 const handlers: Record<string, EventHandler> = {
   UserActivity: once<UserActivity>((tx, data) => recordActivity(tx, data)),
   OrderPlaced: once<OrderPlaced>(onOrderPlaced),
-  OrderPaid: once<OrderPaid>((tx, data) => onOrderPaid(tx, data)),
+  OrderPaid: once<OrderPaid>((tx, data, _at, cause) =>
+    onOrderPaid(tx, data, cause)
+  ),
   OrderCancelled: once<OrderCancelled>(onOrderCancelled),
 };
 
@@ -71,6 +93,15 @@ finishServiceApp(app);
 
 const producer = createProducer();
 
+// Publishes the ShopStatsUpdated events the handlers write to the outbox.
+const relay = startOutboxRelay({
+  source: SOURCE,
+  producer,
+  redis,
+  logger,
+  registry,
+});
+
 const consumer = keepConsumerRunning({
   groupId: CONSUMER,
   topics: [topics.orders, topics.userActivity],
@@ -89,7 +120,8 @@ startServer(app, {
   logger,
   onShutdown: async () => {
     await consumer.stop();
+    await relay.stop();
     await producer.disconnect();
-    await prisma.$disconnect();
+    await Promise.all([prisma.$disconnect(), redis.quit()]);
   },
 });

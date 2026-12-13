@@ -15,6 +15,9 @@ export const topics = {
   // Payment outcomes, keyed by order id. Producer: payment-service
   // (outbox), from verified Stripe webhooks.
   payments: 'payment-events',
+  // Derived analytics, keyed by shop id. Producer: analytics-service
+  // (outbox). Feeds the vendors' live dashboards.
+  analytics: 'analytics-events',
 } as const;
 
 export type Topic = (typeof topics)[keyof typeof topics];
@@ -32,6 +35,7 @@ export type EventType =
   | 'PaymentSucceeded'
   | 'PaymentFailed'
   | 'LowStock'
+  | 'ShopStatsUpdated'
   | 'UserActivity';
 
 export type OrderEventType = Extract<
@@ -163,6 +167,20 @@ export type ShopOrderStatusChanged = {
   userId: string;
   from: string;
   to: string;
+};
+
+// A shop's totals for one UTC day after an order event changed them.
+export type ShopStatsUpdated = {
+  shopId: string;
+  day: string;
+  ordersPlaced: number;
+  unitsOrdered: number;
+  grossCents: number;
+  ordersPaid: number;
+  revenueCents: number;
+  ordersCancelled: number;
+  // The order event that caused this update.
+  cause: { eventId: string; type: string; orderId: string };
 };
 
 export type LowStock = {
