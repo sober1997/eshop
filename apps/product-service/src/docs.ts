@@ -92,3 +92,28 @@ export const deletedProduct = z.object({
 export const topShop = shopSummary.extend({
   totalSalesCents: z.number().int().meta({ description: 'Paid revenue in cents' }),
 });
+
+const searchMode = z.enum(['semantic', 'keyword']).meta({
+  description:
+    'semantic: ranked by embedding similarity (vector search). keyword: ' +
+    'the text-index fallback, used when the embedding model or vector ' +
+    'index is unavailable.',
+});
+
+export const searchResult = z.object({
+  data: product.array(),
+  meta: z.object({
+    mode: searchMode,
+    fallbackReason: z.string().optional(),
+    interpreted: z.object({
+      text: z.string().meta({ description: 'The query without price phrases' }),
+      minPrice: z.number().optional(),
+      maxPrice: z.number().optional(),
+    }),
+  }),
+});
+
+export const similarResult = z.object({
+  data: product.array(),
+  meta: z.object({ mode: searchMode }),
+});

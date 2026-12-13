@@ -5,6 +5,7 @@ import * as products from '../controllers/products.controller';
 import * as catalog from '../controllers/catalog.controller';
 import * as discounts from '../controllers/discount-codes.controller';
 import * as images from '../controllers/images.controller';
+import * as search from '../controllers/search.controller';
 import * as schemas from '../schemas';
 import * as docs from '../docs';
 
@@ -31,6 +32,35 @@ route({
   query: schemas.productListQuery,
   responses: { 200: { description: 'A page of products', schema: paginatedOf(docs.product) } },
   handler: products.listCatalog,
+});
+// Before /products/:slug, which would otherwise take "search" as a slug.
+route({
+  method: 'get',
+  path: '/products/search',
+  tags: ['Catalog'],
+  summary: 'Search products in natural language',
+  description:
+    'Semantic search: the query is embedded and matched against product ' +
+    'embeddings with MongoDB vector search, combined with category and ' +
+    'price filters. Price phrases in `q` ("under $100", "between 20 and ' +
+    '50") become filters. Falls back to keyword search when the embedding ' +
+    'model is unavailable; `meta.mode` says which answered.',
+  query: schemas.productSearchQuery,
+  responses: { 200: { description: 'The best matches, best first', schema: docs.searchResult } },
+  handler: search.searchProducts,
+});
+route({
+  method: 'get',
+  path: '/products/:slug/similar',
+  tags: ['Catalog'],
+  summary: 'Products similar to this one',
+  description:
+    'Nearest neighbours of the product embedding; the best sellers of the ' +
+    'same category when embeddings are unavailable.',
+  params: schemas.slugParams,
+  query: schemas.similarProductsQuery,
+  responses: { 200: { description: 'Similar products', schema: docs.similarResult }, 404: notFound },
+  handler: search.similarProducts,
 });
 route({
   method: 'get',

@@ -200,3 +200,26 @@ export const categoriesBody = z
       message: 'Every subCategories key must be one of categories',
     }
   );
+
+// Natural-language search: price phrases in `q` ("under $100") become
+// filters; explicit minPrice/maxPrice win over them.
+export const productSearchQuery = z
+  .object({
+    q: z.string().trim().min(1).max(200),
+    category: csvList.optional(),
+    minPrice: z.coerce.number().min(0).optional(),
+    maxPrice: z.coerce.number().min(0).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .refine(
+    (q) =>
+      q.minPrice === undefined ||
+      q.maxPrice === undefined ||
+      q.minPrice <= q.maxPrice,
+    { path: ['minPrice'], message: 'minPrice must not exceed maxPrice' }
+  );
+export type ProductSearchQuery = z.infer<typeof productSearchQuery>;
+
+export const similarProductsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+});

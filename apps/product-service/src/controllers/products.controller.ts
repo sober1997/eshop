@@ -187,6 +187,8 @@ export const createProduct = asyncHandler(
         status: 'Active',
         shopId,
         images: { connect: images },
+        // Queued for the search indexer, which embeds it in the background.
+        embeddingDue: new Date(),
       },
       include: listInclude,
     });
@@ -248,6 +250,9 @@ export const updateProduct = asyncHandler(
       where: { id: product.id },
       data: {
         ...fields,
+        // Re-embedded only if the searchable text changed: the indexer
+        // compares a hash, so a price-only edit costs nothing.
+        embeddingDue: new Date(),
         ...(detailed_description !== undefined && {
           detailed_description: sanitizeDescription(detailed_description),
         }),
