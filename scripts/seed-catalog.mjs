@@ -221,6 +221,8 @@ try {
       shopId: shop._id,
       createdAt,
       updatedAt: createdAt,
+      // Queued for the search indexer (product-service embeds it).
+      embeddingDue: createdAt,
     });
   }
   for (let i = 0; i < products.length; i += 1000) {

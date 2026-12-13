@@ -355,6 +355,17 @@ model products {
   shopId String @db.ObjectId
   Shop shops @relation(fields: [shopId], references: [id])
   analytics productAnalytics?
+  // Semantic search: the embedding of the product's text (title, category,
+  // tags, description...), by embeddingModel. Omitted from every query by
+  // default (packages/libs/prisma): it is 384 numbers.
+  embedding Float[]
+  embeddingModel String?
+  // Hash of the embedded text and model: an edit that does not change the
+  // text needs no new embedding.
+  embeddingHash String?
+  // Set when the product's text changes; the search indexer embeds due
+  // products and clears it, only if it was not set again meanwhile.
+  embeddingDue DateTime?
 }
 
 type UserAnalyticsAction {
