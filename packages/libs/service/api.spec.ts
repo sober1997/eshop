@@ -4,6 +4,11 @@ import { z } from 'zod';
 import { buildOpenApi, createApi } from './api';
 import { errorMiddleware } from '@packages/error-handler/error-middleware';
 
+// The auth middleware opens Redis and Prisma clients when it loads. These
+// tests only reach it without a token (401), so neither is ever called.
+jest.mock('@packages/libs/redis', () => ({ __esModule: true, default: {} }));
+jest.mock('@packages/libs/prisma', () => ({ __esModule: true, default: {} }));
+
 const build = () => {
   const router = express.Router();
   const api = createApi(router);
