@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type FormData = {
   email: string;
@@ -16,6 +17,7 @@ const ForgotPassword = () => {
   const [step, setStep] = useState<"email" | "otp" | "reset">("email");
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const [canResend, setCanResend] = useState(true);
   const [timer, setTimer] = useState(60);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -46,7 +48,7 @@ const ForgotPassword = () => {
   const requestOtpMutation = useMutation({
     mutationFn: async ({ email }: { email: string }) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/forgot-password-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password/forgot`,
         { email },
       );
       return response.data;
@@ -60,7 +62,7 @@ const ForgotPassword = () => {
     },
     onError: (error: AxiosError) => {
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         error.message ||
         "Unable to send OTP. Try again!";
       setServerError(errorMessage);
@@ -71,18 +73,18 @@ const ForgotPassword = () => {
     mutationFn: async () => {
       if (!userEmail) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-forgot-password-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password/verify-otp`,
         { email: userEmail, otp: otp.join("") },
       );
-      return response.data;
+      return response.data.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      setResetToken(data?.resetToken ?? null);
       setStep("reset");
       setServerError(null);
     },
     onError: (error: AxiosError) => {
-      const errorMessage = (error.response?.data as { message?: string })
-        ?.message;
+      const errorMessage = getApiErrorMessage(error);
       setServerError(errorMessage || "Invalid OTP. Try again!");
     },
   });
@@ -91,12 +93,13 @@ const ForgotPassword = () => {
     mutationFn: async ({ password }: { password: string }) => {
       if (!password) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/reset-password-user`,
-        { email: userEmail, newPassword: password },
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/password/reset`,
+        { resetToken, newPassword: password },
       );
       return response.data;
     },
     onSuccess: () => {
+      setResetToken(null);
       setStep("email");
       toast.success(
         "Password reset successfully! Please login with your new password.",
@@ -105,11 +108,8 @@ const ForgotPassword = () => {
       router.push("/login");
     },
     onError: (error: AxiosError) => {
-      console.log("RESET ERROR:", error);
-      console.log("RESPONSE:", error.response?.data);
-
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         "Unable to reset password";
 
       setServerError(errorMessage);

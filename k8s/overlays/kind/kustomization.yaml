@@ -1,0 +1,50 @@
+# Everything on a local kind cluster: the application (../../base) plus
+# in-cluster MongoDB, Redis, Kafka, S3-compatible storage and a mail
+# catcher, with local-only secrets. Images are built locally and loaded
+# into the cluster (k8s/kind/up.sh), tagged "local".
+#
+#   kubectl apply -k k8s/overlays/kind
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: eshop
+resources:
+  - namespace.yaml
+  - ../../base
+  - infra/mongodb.yaml
+  - infra/redis.yaml
+  - infra/kafka.yaml
+  - infra/seaweedfs.yaml
+  - infra/mailpit.yaml
+
+# Local-only values. For a shared environment, create these Secrets out of
+# band (or with a secrets manager) instead of generating them here.
+secretGenerator:
+  - name: eshop-secrets
+    literals:
+      - ACCESS_TOKEN_SECRET=local-only-access-token-secret-0123456789
+      - REFRESH_TOKEN_SECRET=local-only-refresh-token-secret-0123456789
+      - S3_ACCESS_KEY_ID=eshop-local
+      - S3_SECRET_ACCESS_KEY=eshop-local-secret
+      # Payments stay disabled (503) until Stripe test keys are set:
+      #   kubectl -n eshop patch secret ... or edit these literals locally.
+      - STRIPE_SECRET_KEY=
+      - STRIPE_WEBHOOK_SECRET=
+  - name: seaweedfs-s3
+    literals:
+      - >-
+        s3.json={"identities":[{"name":"anonymous","actions":["Read"]},
+        {"name":"eshop","credentials":[{"accessKey":"eshop-local","secretKey":"eshop-local-secret"}],
+        "actions":["Admin","Read","Write","List","Tagging"]}]}
+
+images:
+  - { name: eshop/auth-service, newTag: local }
+  - { name: eshop/product-service, newTag: local }
+  - { name: eshop/order-service, newTag: local }
+  - { name: eshop/payment-service, newTag: local }
+  - { name: eshop/notification-service, newTag: local }
+  - { name: eshop/analytics-service, newTag: local }
+  - { name: eshop/realtime-service, newTag: local }
+  - { name: eshop/api-gateway, newTag: local }
+  - { name: eshop/user-ui, newTag: kind }
+  - { name: eshop/seller-ui, newTag: kind }
+  - { name: eshop/tools, newTag: local }

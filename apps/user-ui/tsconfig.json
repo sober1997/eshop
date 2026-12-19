@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@packages/*": ["packages/*"]
     },
     "outDir": "dist",
     "rootDir": "../../",
@@ -34,10 +35,12 @@
     "../../dist/apps/user-ui/.next/types/**/*.ts",
     "../../global.d.ts",
     "next-env.d.ts",
-    "../../packages/**/*.ts",
-    "../../packages/**/*.js"
+    "../../packages/libs/events/**/*.ts",
+    "../../packages/libs/config/**/*.ts",
+    "../../packages/utils/kafka/**/*.ts"
   ],
   "exclude": [
+    "../../packages/**/*.spec.ts",
     "out-tsc",
     "dist",
     "node_modules",

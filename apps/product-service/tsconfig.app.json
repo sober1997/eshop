@@ -8,5 +8,8 @@
     "tsBuildInfoFile": "dist/tsconfig.app.tsbuildinfo"
   },
   "include": ["src/**/*.ts", "../../packages/**/*.ts", "../../prisma/**/*.ts"],
-  "exclude": []
+  "exclude": [
+    "src/**/*.spec.ts",
+    "../../packages/**/*.spec.ts"
+  ]
 }

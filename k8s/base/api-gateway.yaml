@@ -1,0 +1,53 @@
+# api-gateway. The only backend service the Ingress routes to.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels: { app.kubernetes.io/name: api-gateway, app.kubernetes.io/part-of: eshop }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: api-gateway }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: api-gateway, app.kubernetes.io/part-of: eshop }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the image's "node" user
+      containers:
+        - name: api-gateway
+          image: eshop/api-gateway
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: PORT, value: '8080' }
+          envFrom:
+            - configMapRef: { name: eshop-config }
+            - secretRef: { name: eshop-secrets }
+          # Ready: dependencies (MongoDB, Redis...) answer; traffic waits.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          # Live: the process answers at all; restarted if not.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: '500m', memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  labels: { app.kubernetes.io/name: api-gateway, app.kubernetes.io/part-of: eshop }
+spec:
+  selector: { app.kubernetes.io/name: api-gateway }
+  ports:
+    - { name: http, port: 8080, targetPort: http }

@@ -13,9 +13,10 @@ import React, { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "apps/seller-ui/src/utils/api-error";
 
 interface UploadedImage {
-  fileId: string;
+  id: string;
   file_url: string;
 }
 
@@ -35,10 +36,18 @@ const Page = () => {
   const router = useRouter();
   const onSubmit = async (data: any) => {
     try {
-      await axiosInstance.post("/product/api/create-product", data);
+      await axiosInstance.post("/api/v1/products", {
+        ...data,
+        // The form keeps an empty slot (null) for the next upload.
+        images: (data.images ?? [])
+          .filter(Boolean)
+          .map((image: UploadedImage) => image.id),
+      });
       router.push("/dashboard/all-products");
     } catch (error: any) {
-      toast.error(error?.data?.message);
+      toast.error(
+        getApiErrorMessage(error) ?? 'Failed to create product. Try again!'
+      );
     } finally {
       setLoading(false);
     }
@@ -48,8 +57,8 @@ const Page = () => {
     queryKey: ["categories"],
     queryFn: async () => {
       try {
-        const res = await axiosInstance.get("/product/api/get-categories");
-        return res.data;
+        const res = await axiosInstance.get("/api/v1/categories");
+        return res.data.data;
       } catch (error) {
         console.error("Error fetching categories:", error);
       }
@@ -61,8 +70,8 @@ const Page = () => {
   const { data: discountCodes = [], isLoading: discountLoading } = useQuery({
     queryKey: ["shop-discounts"],
     queryFn: async () => {
-      const res = await axiosInstance.get("/product/api/get-discount-codes");
-      return res?.data?.discount_codes || [];
+      const res = await axiosInstance.get("/api/v1/sellers/me/discount-codes");
+      return res?.data?.data || [];
     },
   });
 
@@ -94,27 +103,16 @@ const Page = () => {
 
   console.log(categories, subCategories, selectedCategory, regularPrice);
 
-  const convertFileToBase64 = (file: File) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = (error) => reject(error);
-    });
-  };
-
   const handleImageChange = async (file: File | null, index: number) => {
     if (!file) return;
     setPictureUploadingLoader(true);
     try {
-      const fileName = await convertFileToBase64(file);
-      const response = await axiosInstance.post(
-        "/product/api/upload-product-image",
-        { fileName },
-      );
+      const form = new FormData();
+      form.append("file", file);
+      const response = await axiosInstance.post("/api/v1/images", form);
       const uploadedImage = {
-        fileId: response.data.fileId,
-        file_url: response.data.file_url,
+        id: response.data.data.id,
+        file_url: response.data.data.url,
       };
       const updatedImages = [...images];
 
@@ -126,7 +124,7 @@ const Page = () => {
       setImages(updatedImages);
       setValue("images", updatedImages);
     } catch (error) {
-      console.error("Error uploading image:", error);
+      toast.error(getApiErrorMessage(error) ?? "Image upload failed");
     } finally {
       setPictureUploadingLoader(false);
     }
@@ -137,11 +135,7 @@ const Page = () => {
       const updatedImages = [...images];
       const imageToRemove = updatedImages[index];
       if (imageToRemove && typeof imageToRemove === "object") {
-        await axiosInstance.delete("/product/api/delete-product-image", {
-          data: {
-            fileId: imageToRemove.fileId!,
-          },
-        });
+        await axiosInstance.delete(`/api/v1/images/${imageToRemove.id}`);
       }
       updatedImages.splice(index, 1);
       // Add null placeholder
@@ -151,7 +145,7 @@ const Page = () => {
       setImages(updatedImages);
       setValue("images", updatedImages);
     } catch (error) {
-      console.error("Error removing image:", error);
+      toast.error(getApiErrorMessage(error) ?? "Could not remove the image");
     }
   };
 

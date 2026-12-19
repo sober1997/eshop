@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import React, { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import axios, { AxiosError } from "axios";
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type FormData = {
   name: string;
@@ -47,7 +48,7 @@ const Signup = () => {
   const signupMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/seller-registration`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/users/register`,
         data,
       );
       return response.data;
@@ -65,27 +66,30 @@ const Signup = () => {
     mutationFn: async () => {
       if (!userData) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-seller`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/users/register/verify`,
         {
           ...userData,
           otp: otp.join(""),
         },
+        // Verification signs the new customer in (session cookies).
+        { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
-    onSuccess: () => {
-      router.push("/login");
+    onSuccess: (data) => {
+      queryClient.setQueryData(["user"], data.user);
+      router.push("/");
     },
   });
 
   const googleLoginMutation = useMutation({
     mutationFn: async (credential: string) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-login`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/google`,
         { credential },
         { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setGoogleError(null);
@@ -94,7 +98,7 @@ const Signup = () => {
     },
     onError: (error: AxiosError) => {
       setGoogleError(
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
           "Unable to sign in with Google.",
       );
     },
@@ -282,7 +286,7 @@ const Signup = () => {
               {verifyOtpMutation?.isError &&
                 verifyOtpMutation.error instanceof AxiosError && (
                   <p className="text-red-500 text-sm mt-2">
-                    {verifyOtpMutation.error.response?.data?.message ||
+                    {getApiErrorMessage(verifyOtpMutation.error) ||
                       verifyOtpMutation.error.message}
                   </p>
                 )}

@@ -7,8 +7,8 @@ import toast from "react-hot-toast";
 import { useForm } from "react-hook-form";
 import Input from "packages/components/input";
 import { Controller } from "react-hook-form";
-import { AxiosError } from "axios";
 import DeleteDiscountCodeModal from "apps/seller-ui/src/shared/components/modals/delete.discount-codes";
+import { getApiErrorMessage } from "apps/seller-ui/src/utils/api-error";
 
 const Page = () => {
   const [showModal, setShowModal] = useState(false);
@@ -19,8 +19,8 @@ const Page = () => {
   const { data: discountCodes = [], isLoading } = useQuery({
     queryKey: ["shop-discounts"],
     queryFn: async () => {
-      const res = await axiosInstance.get("/product/api/get-discount-codes");
-      return res?.data?.discount_codes || [];
+      const res = await axiosInstance.get("/api/v1/sellers/me/discount-codes");
+      return res?.data?.data || [];
     },
   });
 
@@ -41,7 +41,7 @@ const Page = () => {
 
   const createDiscountCodeMutation = useMutation({
     mutationFn: async (data) => {
-      await axiosInstance.post("/product/api/create-discount-code", data);
+      await axiosInstance.post("/api/v1/sellers/me/discount-codes", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["shop-discounts"] });
@@ -53,7 +53,7 @@ const Page = () => {
   const deleteDiscountCodeMutation = useMutation({
     mutationFn: async (discountId) => {
       await axiosInstance.delete(
-        `/product/api/delete-discount-code/${discountId}`,
+        `/api/v1/sellers/me/discount-codes/${discountId}`,
       );
     },
     onSuccess: () => {
@@ -228,11 +228,7 @@ const Page = () => {
               </button>
               {createDiscountCodeMutation.isError && (
                 <p className="text-red-500 text-sm mt-2">
-                  {(
-                    createDiscountCodeMutation.error as AxiosError<{
-                      message: string;
-                    }>
-                  )?.response?.data?.message || "Something went wrong"}
+                  {getApiErrorMessage(createDiscountCodeMutation.error) || "Something went wrong"}
                 </p>
               )}
             </form>

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 type FormData = {
   email: string;
@@ -29,11 +30,11 @@ const Login = () => {
   const loginMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/login-user`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/users/login`,
         data,
         { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setServerError(null);
@@ -42,7 +43,7 @@ const Login = () => {
     },
     onError: (error: AxiosError) => {
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         "Invalid credentials!";
       setServerError(errorMessage);
     },
@@ -51,11 +52,11 @@ const Login = () => {
   const googleLoginMutation = useMutation({
     mutationFn: async (credential: string) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/google-login`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/google`,
         { credential },
         { withCredentials: true },
       );
-      return response.data;
+      return response.data.data;
     },
     onSuccess: (data) => {
       setServerError(null);
@@ -64,7 +65,7 @@ const Login = () => {
     },
     onError: (error: AxiosError) => {
       const errorMessage =
-        (error.response?.data as { message?: string })?.message ||
+        getApiErrorMessage(error) ||
         "Unable to sign in with Google.";
       setServerError(errorMessage);
     },

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
-  "defaultBase": "master",
+  "defaultBase": "main",
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
@@ -37,7 +37,7 @@
       "exclude": [
         "apps/auth-service-e2e/**/*",
         "apps/api-gateway-e2e/**/*",
-        "apps/kafka-service-e2e/**/*"
+        "apps/analytics-service-e2e/**/*"
       ]
     },
     {

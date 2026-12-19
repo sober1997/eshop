@@ -14,13 +14,14 @@ const Page = () => {
   } = useQuery({
     queryKey: ["products"],
     queryFn: async () => {
-      const res = await axiosInstance.get("/product/api/get-all-products", {
+      const res = await axiosInstance.get("/api/v1/products", {
         params: {
           page: 1,
           limit: 10,
+          sort: "top_sales",
         },
       });
-      return res.data.products;
+      return res.data.data;
     },
     staleTime: 1000 * 60 * 2,
   });

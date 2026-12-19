@@ -1,746 +1,343 @@
-// Register a new user
-import { createHash, randomBytes } from "crypto";
-import { NextFunction, Request, Response } from "express";
+import { createHash, randomBytes } from 'crypto';
+import bcrypt from 'bcryptjs';
+import type { Request, Response } from 'express';
+import { OAuth2Client } from 'google-auth-library';
 import {
-  validateRegistrationData,
+  AuthError,
+  ConflictError,
+  UnauthorizedError,
+} from '@packages/error-handler';
+import prisma from '@packages/libs/prisma';
+import redis from '@packages/libs/redis';
+import { asyncHandler } from '@packages/utils/async-handler';
+import {
   checkOtpRestrictions,
-  trackOtpRequests,
+  consumePasswordResetToken,
   sendOtp,
-  verifyOtp,
-  handleForgotPassword,
+  trackOtpRequests,
   verifyForgetPasswordOtp,
-} from "../utils/auth.helper";
-import redis from "@packages/libs/redis";
-import prisma from "@packages/libs/prisma";
-import { AuthError, ValidationError } from "@packages/error-handler";
-import bcrypt from "bcryptjs";
-import jwt, { JsonWebTokenError } from "jsonwebtoken";
-import { setCookie } from "../utils/cookies/setCookie";
-import Stripe from "stripe";
-import { OAuth2Client } from "google-auth-library";
+  verifyOtp,
+} from '../utils/auth.helper';
+import {
+  assertLoginAllowed,
+  recordLoginFailure,
+  recordLoginSuccess,
+} from '../services/login-guard';
+import {
+  endSession,
+  rotateSession,
+  sessions,
+  startSession,
+} from '../services/session.service';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-07-29.dahlia",
-});
+const BCRYPT_ROUNDS = 10;
 const googleClient = new OAuth2Client();
 const GOOGLE_PASSWORD_SETUP_TTL_SECONDS = 10 * 60;
 
+// Compared against when the email is unknown, so a login for a missing
+// account takes as long as one with a wrong password and response timing
+// does not reveal which emails are registered.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('timing-equalizer', BCRYPT_ROUNDS);
+
+type UserRecord = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'customer' | 'admin';
+  createdAt: Date | string;
+};
+
+export const toPublicUser = (user: UserRecord) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  createdAt: user.createdAt,
+});
+
+// --- Registration -----------------------------------------------------------
+
+// POST /auth/users/register: emails a verification code.
+export const registerUser = asyncHandler(async (req, res) => {
+  const { name, email } = req.body;
+  if (
+    await prisma.users.findUnique({ where: { email }, select: { id: true } })
+  ) {
+    throw new ConflictError('An account with this email already exists');
+  }
+
+  await checkOtpRestrictions(email);
+  await trackOtpRequests(email);
+  await sendOtp(name, email, 'user-activation-mail');
+
+  res.status(202).json({
+    data: { message: 'Verification code sent. Please check your email.' },
+  });
+});
+
+// POST /auth/users/register/verify: creates the account and signs it in.
+export const verifyUser = asyncHandler(async (req, res) => {
+  const { name, email, password, otp } = req.body;
+  if (
+    await prisma.users.findUnique({ where: { email }, select: { id: true } })
+  ) {
+    throw new ConflictError('An account with this email already exists');
+  }
+
+  await verifyOtp(email, otp);
+  const user = await prisma.users.create({
+    data: { name, email, password: await bcrypt.hash(password, BCRYPT_ROUNDS) },
+  });
+
+  await startSession(res, { id: user.id, role: user.role });
+  res.status(201).json({ data: { user: toPublicUser(user) } });
+});
+
+// --- Login and sessions -----------------------------------------------------
+
+// POST /auth/users/login (customers and admins).
+export const loginUser = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+  await assertLoginAllowed(req.ip ?? 'unknown', email);
+
+  const user = await prisma.users.findUnique({ where: { email } });
+  const passwordOk = await bcrypt.compare(
+    password,
+    user?.password ?? DUMMY_PASSWORD_HASH
+  );
+
+  // One message for every failure, so it cannot be used to discover which
+  // emails are registered. Google-only accounts have no password, so they
+  // fail here too.
+  if (!user || !user.password || !passwordOk) {
+    await recordLoginFailure(email);
+    throw new UnauthorizedError('Invalid email or password');
+  }
+
+  await recordLoginSuccess(email);
+  await startSession(res, { id: user.id, role: user.role });
+  res.json({ data: { user: toPublicUser(user) } });
+});
+
+// POST /auth/google: sign in (or sign up) with a Google ID token.
+export const loginWithGoogle = asyncHandler(async (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) throw new AuthError('Google sign-in is not configured');
+
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: req.body.credential,
+      audience: clientId,
+    });
+    payload = ticket.getPayload();
+  } catch (error) {
+    // A network failure reaching Google is not the user's fault.
+    if (error instanceof Error && error.name === 'GaxiosError') throw error;
+    throw new UnauthorizedError('Invalid Google credential');
+  }
+
+  if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+    throw new UnauthorizedError('Google account email must be verified');
+  }
+
+  let user = await prisma.users.findUnique({
+    where: { googleId: payload.sub },
+  });
+
+  if (!user) {
+    const existingEmailUser = await prisma.users.findUnique({
+      where: { email: payload.email },
+    });
+
+    if (existingEmailUser?.googleId) {
+      throw new ConflictError('This email is linked to another Google account');
+    }
+
+    if (existingEmailUser) {
+      // Link automatically only when Google is authoritative for the
+      // address (gmail.com or the account's own Workspace domain). For any
+      // other domain, Google verifying the address once does not prove the
+      // person still controls it.
+      const emailDomain = payload.email.split('@')[1]?.toLowerCase();
+      const isGoogleAuthoritativeEmail =
+        emailDomain === 'gmail.com' ||
+        (typeof payload.hd === 'string' &&
+          payload.hd.toLowerCase() === emailDomain);
+
+      if (!isGoogleAuthoritativeEmail) {
+        throw new ConflictError(
+          'Sign in with your existing password before linking this Google account'
+        );
+      }
+
+      user = await prisma.users.update({
+        where: { id: existingEmailUser.id },
+        data: { googleId: payload.sub },
+      });
+      await sessions.invalidateAccount(user.role, user.id);
+    } else {
+      user = await prisma.users.create({
+        data: {
+          name: payload.name?.trim() || payload.email.split('@')[0],
+          email: payload.email,
+          googleId: payload.sub,
+        },
+      });
+    }
+  }
+
+  await startSession(res, { id: user.id, role: user.role });
+  res.json({ data: { user: toPublicUser(user) } });
+});
+
+// POST /auth/refresh: rotates the refresh token, issues a new access token.
+export const refresh = asyncHandler(async (req, res) => {
+  await rotateSession(req, res);
+  res.status(204).end();
+});
+
+// POST /auth/logout
+export const logout = asyncHandler(async (req, res) => {
+  await endSession(req, res);
+  res.status(204).end();
+});
+
+// GET /users/me
+export const getCurrentUser = (req: Request, res: Response) => {
+  res.json({ data: toPublicUser((req as any).user) });
+};
+
+// --- Forgotten password -----------------------------------------------------
+
+const RESET_REQUESTED_MESSAGE =
+  'If an account exists for this email, a verification code has been sent.';
+
+// POST /auth/password/forgot. Answers the same way whether or not the
+// account exists, so it cannot be used to discover registered emails.
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  const user = await prisma.users.findUnique({
+    where: { email },
+    select: { name: true, password: true },
+  });
+
+  if (user?.password) {
+    await checkOtpRestrictions(email);
+    await trackOtpRequests(email);
+    await sendOtp(user.name, email, 'forgot-password-user-mail');
+  }
+
+  res.status(202).json({ data: { message: RESET_REQUESTED_MESSAGE } });
+});
+
+// POST /auth/password/verify-otp: returns a single-use reset token.
+export const verifyForgotPasswordOtp = asyncHandler(async (req, res) => {
+  await verifyForgetPasswordOtp(req, res, 'user');
+});
+
+// POST /auth/password/reset. Requires the token from verify-otp, and signs
+// the account out everywhere: whoever knew the old password loses access.
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { resetToken, newPassword } = req.body;
+
+  const email = await consumePasswordResetToken(resetToken, 'user');
+  if (!email) {
+    throw new UnauthorizedError(
+      'Password reset verification expired. Please start again'
+    );
+  }
+
+  const user = await prisma.users.findUnique({ where: { email } });
+  if (!user)
+    throw new UnauthorizedError('Password reset verification is invalid');
+
+  if (user.password && (await bcrypt.compare(newPassword, user.password))) {
+    throw new ConflictError(
+      'New password cannot be the same as the old password'
+    );
+  }
+
+  await prisma.users.update({
+    where: { id: user.id },
+    data: { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+  });
+  await sessions.revokeAllSessions(user.id);
+  res.status(204).end();
+});
+
+// --- Password setup for Google-only accounts ------------------------------
+
 const googlePasswordSetupKey = (token: string) =>
-  `google-password-setup:${createHash("sha256").update(token).digest("hex")}`;
+  `google-password-setup:${createHash('sha256').update(token).digest('hex')}`;
 
-const setUserSession = (res: Response, userId: string) => {
-  res.clearCookie("seller_access_token");
-  res.clearCookie("seller_refresh_token");
-
-  const accessToken = jwt.sign(
-    { id: userId, role: "user" },
-    process.env.ACCESS_TOKEN_SECRET as string,
-    { expiresIn: "15m" },
-  );
-  const refreshToken = jwt.sign(
-    { id: userId, role: "user" },
-    process.env.REFRESH_TOKEN_SECRET as string,
-    { expiresIn: "7d" },
-  );
-
-  setCookie(res, "access_token", accessToken);
-  setCookie(res, "refresh_token", refreshToken);
-};
-
-export const userRegistration = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    validateRegistrationData(req.body, "user");
-    const { name, email } = req.body;
-    const existingUser = await prisma.users.findUnique({
-      where: { email },
-    });
-    if (existingUser) {
-      return next(new ValidationError("User already exists with this email"));
-    }
-
+// POST /auth/password-setup/request
+export const requestPasswordSetup = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  const user = await prisma.users.findUnique({ where: { email } });
+  if (user && !user.password) {
     await checkOtpRestrictions(email);
     await trackOtpRequests(email);
-    await sendOtp(name, email, "user-activation-mail");
+    await sendOtp(user.name, email, 'forgot-password-user-mail');
+  }
 
-    res.status(200).json({
+  res.status(202).json({
+    data: {
       message:
-        "OTP sent to email for verification. Please verify your account.",
-    });
-  } catch (error) {
-    return next(error);
+        'If this email belongs to a Google account without a password, a verification code has been sent.',
+    },
+  });
+});
+
+// POST /auth/password-setup/verify-otp
+export const verifyPasswordSetupOtp = asyncHandler(async (req, res) => {
+  const { email, otp } = req.body;
+  const user = await prisma.users.findUnique({ where: { email } });
+  if (!user || user.password) {
+    throw new UnauthorizedError('Invalid or expired verification code');
   }
-};
 
-// Verify user with otp
+  await verifyOtp(email, otp);
+  const resetToken = randomBytes(32).toString('base64url');
+  await redis.set(
+    googlePasswordSetupKey(resetToken),
+    JSON.stringify({ userId: user.id }),
+    'EX',
+    GOOGLE_PASSWORD_SETUP_TTL_SECONDS
+  );
 
-export const verifyUser = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email, otp, password, name } = req.body;
-    if (!email || !otp || !password || !name) {
-      return next(new ValidationError("All fields are required"));
-    }
-    const existingUser = await prisma.users.findUnique({ where: { email } });
-    if (existingUser) {
-      return next(new ValidationError("User already exists with this email"));
-    }
+  res.json({ data: { resetToken } });
+});
 
-    await verifyOtp(email, otp);
-    const hashedPassword = await bcrypt.hash(password, 10);
+// POST /auth/password-setup
+export const setPassword = asyncHandler(async (req, res) => {
+  const { resetToken, newPassword } = req.body;
 
-    const user = await prisma.users.create({
-      data: { name, email, password: hashedPassword },
-    });
-    res.status(201).json({
-      success: true,
-      message: "User registered successfully",
-      user: { id: user.id, name: user.name, email: user.email },
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// Login user
-export const loginUser = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return next(new AuthError("Email and password are required"));
-    }
-    const existingUser = await prisma.users.findUnique({ where: { email } });
-    if (!existingUser) {
-      return next(new AuthError("User does not exist with this email"));
-    }
-    if (!existingUser.password) {
-      return next(new AuthError("Use Google sign-in for this account"));
-    }
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      existingUser.password,
+  const setupGrant = await redis.getdel(googlePasswordSetupKey(resetToken));
+  if (!setupGrant) {
+    throw new UnauthorizedError(
+      'Password setup verification expired. Please start again'
     );
-    if (!isPasswordValid) {
-      return next(new AuthError("Invalid email or password"));
-    }
-
-    setUserSession(res, existingUser.id);
-    res.status(200).json({
-      success: true,
-      message: "Login successful",
-      user: {
-        id: existingUser.id,
-        name: existingUser.name,
-        email: existingUser.email,
-      },
-    });
-  } catch (error) {
-    return next(error);
   }
-};
-
-export const loginWithGoogle = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const credential = (req.body as { credential?: unknown } | undefined)
-      ?.credential;
-
-    if (!clientId) {
-      return next(new AuthError("Google sign-in is not configured"));
-    }
-    if (typeof credential !== "string" || !credential) {
-      return next(new ValidationError("Google credential is required"));
-    }
-
-    let payload;
-    try {
-      const ticket = await googleClient.verifyIdToken({
-        idToken: credential,
-        audience: clientId,
-      });
-      payload = ticket.getPayload();
-    } catch (error) {
-      if (error instanceof Error && error.name === "GaxiosError") {
-        return next(error);
-      }
-      return next(new AuthError("Invalid Google credential"));
-    }
-
-    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
-      return next(new AuthError("Google account email must be verified"));
-    }
-
-    let user = await prisma.users.findUnique({
-      where: { googleId: payload.sub },
-    });
-
-    if (!user) {
-      const existingEmailUser = await prisma.users.findUnique({
-        where: { email: payload.email },
-      });
-
-      if (existingEmailUser?.googleId) {
-        return next(new AuthError("This email is linked to another Google account"));
-      }
-
-      if (existingEmailUser) {
-        const emailDomain = payload.email.split("@")[1]?.toLowerCase();
-        const isGoogleAuthoritativeEmail =
-          emailDomain === "gmail.com" ||
-          (typeof payload.hd === "string" &&
-            payload.hd.toLowerCase() === emailDomain);
-
-        if (!isGoogleAuthoritativeEmail) {
-          return next(
-            new AuthError(
-              "Sign in with your existing password before linking this Google account",
-            ),
-          );
-        }
-
-        user = await prisma.users.update({
-          where: { id: existingEmailUser.id },
-          data: { googleId: payload.sub },
-        });
-      } else {
-        user = await prisma.users.create({
-          data: {
-            name: payload.name?.trim() || payload.email.split("@")[0],
-            email: payload.email,
-            googleId: payload.sub,
-          },
-        });
-      }
-    }
-
-    setUserSession(res, user.id);
-    return res.status(200).json({
-      success: true,
-      message: "Login successful",
-      user: { id: user.id, name: user.name, email: user.email },
-    });
-  } catch (error) {
-    return next(error);
+  const grant = JSON.parse(setupGrant) as { userId?: unknown };
+  if (typeof grant.userId !== 'string') {
+    throw new UnauthorizedError('Invalid password setup verification');
   }
-};
 
-export const requestGooglePasswordSetup = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email } = req.body as { email?: unknown };
-    if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return next(new ValidationError("A valid email address is required"));
-    }
-
-    const user = await prisma.users.findUnique({ where: { email } });
-    if (user && !user.password) {
-      await checkOtpRestrictions(email);
-      await trackOtpRequests(email);
-      await sendOtp(user.name, email, "forgot-password-user-mail");
-    }
-
-    return res.status(200).json({
-      success: true,
-      message:
-        "If this email belongs to a Google account without a password, a verification code has been sent.",
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-export const verifyGooglePasswordSetupOtp = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email, otp } = req.body as {
-      email?: unknown;
-      otp?: unknown;
-    };
-    if (
-      typeof email !== "string" ||
-      typeof otp !== "string" ||
-      !/^\d{4}$/.test(otp)
-    ) {
-      return next(new ValidationError("Email and a 4-digit code are required"));
-    }
-
-    const user = await prisma.users.findUnique({ where: { email } });
-    if (!user || user.password) {
-      return next(new AuthError("Invalid or expired verification code"));
-    }
-
-    await verifyOtp(email, otp);
-    const resetToken = randomBytes(32).toString("base64url");
-    await redis.set(
-      googlePasswordSetupKey(resetToken),
-      JSON.stringify({ userId: user.id }),
-      "EX",
-      GOOGLE_PASSWORD_SETUP_TTL_SECONDS,
+  // Conditional update: only sets a password if none exists, so this
+  // endpoint can never overwrite an existing password.
+  const result = await prisma.users.updateMany({
+    where: {
+      id: grant.userId,
+      OR: [{ password: null }, { password: { isSet: false } }],
+    },
+    data: { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+  });
+  if (result.count !== 1) {
+    throw new ConflictError(
+      'This account already has a password or no longer exists'
     );
-
-    return res.status(200).json({
-      success: true,
-      resetToken,
-      message: "Email verified. You can now set a password.",
-    });
-  } catch (error) {
-    return next(error);
   }
-};
 
-export const setGoogleAccountPassword = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { resetToken, newPassword } = req.body as {
-      resetToken?: unknown;
-      newPassword?: unknown;
-    };
-    if (
-      typeof resetToken !== "string" ||
-      !/^[A-Za-z0-9_-]{43}$/.test(resetToken)
-    ) {
-      return next(new ValidationError("A valid password setup token is required"));
-    }
-    if (
-      typeof newPassword !== "string" ||
-      newPassword.length < 8 ||
-      Buffer.byteLength(newPassword, "utf8") > 72
-    ) {
-      return next(
-        new ValidationError(
-          "Password must be at least 8 characters and no more than 72 bytes",
-        ),
-      );
-    }
-
-    const setupGrant = await redis.getdel(googlePasswordSetupKey(resetToken));
-    if (!setupGrant) {
-      return next(
-        new AuthError("Password setup verification expired. Please start again"),
-      );
-    }
-
-    const grant = JSON.parse(setupGrant) as { userId?: unknown };
-    if (typeof grant.userId !== "string") {
-      return next(new AuthError("Invalid password setup verification"));
-    }
-
-    const passwordHash = await bcrypt.hash(newPassword, 10);
-    const result = await prisma.users.updateMany({
-      where: {
-        id: grant.userId,
-        OR: [{ password: null }, { password: { isSet: false } }],
-      },
-      data: { password: passwordHash },
-    });
-    if (result.count !== 1) {
-      return next(
-        new AuthError("This account already has a password or no longer exists"),
-      );
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Password set successfully. You can now sign in with email.",
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-export const logoutUser = (_req: Request, res: Response) => {
-  const isProduction = process.env.NODE_ENV === "production";
-  const cookieOptions = {
-    path: "/",
-    secure: isProduction,
-    sameSite: isProduction ? ("none" as const) : ("lax" as const),
-  };
-
-  res.clearCookie("access_token", cookieOptions);
-  res.clearCookie("refresh_token", cookieOptions);
-  return res.status(200).json({ success: true, message: "Logout successful" });
-};
-
-// refresh token
-export const refreshToken = async (
-  req: any,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const refreshToken =
-      req.cookies["refresh_token"] ||
-      req.cookies["seller_refresh_token"] ||
-      req.headers.authorization?.split(" ")[1];
-    if (!refreshToken)
-      return new ValidationError("Unauthorized! No refresh token.");
-
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.REFRESH_TOKEN_SECRET as string,
-    ) as { id: string; role: string };
-
-    if (!decoded || !decoded.id || !decoded.role) {
-      return new JsonWebTokenError("Forbidden! Invalid refresh token.");
-    }
-
-    let account;
-    if (decoded.role === "user")
-      account = await prisma.users.findUnique({ where: { id: decoded.id } });
-    else if (decoded.role == "seller") {
-      account = await prisma.sellers.findUnique({
-        where: { id: decoded.id },
-        include: { shop: true },
-      });
-    }
-    if (!account) return new AuthError("Forbidden! User/Seller not found!");
-
-    const newAccessToken = jwt.sign(
-      { id: decoded.id, role: decoded.role },
-      process.env.ACCESS_TOKEN_SECRET as string,
-      { expiresIn: "15m" },
-    );
-    if (decoded.role == "user") setCookie(res, "access_token", newAccessToken);
-    else if (decoded.role == "seller")
-      setCookie(res, "seller_access_token", newAccessToken);
-
-    req.role = decoded.role;
-
-    return res.status(201).json({ success: true });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// get logged in user
-export const getUser = async (req: any, res: Response, next: NextFunction) => {
-  try {
-    const user = req.user;
-    res.status(201).json({
-      success: true,
-      user,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// user forget password
-export const userForgotPassword = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    await handleForgotPassword(req, res, "user");
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// Verify forget password otp
-export const verifyUserForgotPassword = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    await verifyForgetPasswordOtp(req, res);
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// Reset user password
-export const resetUserPassword = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email, newPassword } = req.body;
-    if (!email || !newPassword) {
-      return next(new ValidationError("Email and new password are required"));
-    }
-
-    const user = await prisma.users.findUnique({ where: { email } });
-    if (!user) {
-      return next(
-        new ValidationError(`No account found with user and ${email}!`),
-      );
-    }
-
-    // compare new password with old password
-    const isSamePassword = await bcrypt.compare(newPassword, user.password!);
-    if (isSamePassword)
-      return next(
-        new ValidationError(
-          "New password cannot be the same as the old password",
-        ),
-      );
-
-    // hash the new password and update in database
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await prisma.users.update({
-      where: { email },
-      data: { password: hashedPassword },
-    });
-    res.status(200).json({
-      success: true,
-      message: "Password reset successfully",
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// register a new seller
-export const registerSeller = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    validateRegistrationData(req.body, "seller");
-    const { name, email } = req.body;
-    const existingSeller = await prisma.sellers.findUnique({
-      where: { email },
-    });
-    if (existingSeller) {
-      throw new ValidationError("Seller already exists with this email");
-    }
-
-    await checkOtpRestrictions(email);
-    await trackOtpRequests(email);
-    await sendOtp(name, email, "seller-activation");
-    res
-      .status(200)
-      .json({ message: "OTP sent to email. Please verify your account." });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// verify seller with OTP
-export const verifySeller = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email, otp, password, name, phone_number, country } = req.body;
-    if (!email || !otp || !password || !name || !phone_number || !country)
-      return next(new ValidationError("All fields are required!"));
-    const existingSeller = await prisma.sellers.findUnique({
-      where: { email },
-    });
-    if (existingSeller)
-      return next(
-        new ValidationError("Seller already exists with this email!"),
-      );
-    await verifyOtp(email, otp);
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const seller = await prisma.sellers.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        country,
-        phone_number,
-      },
-    });
-
-    res
-      .status(201)
-      .json({ seller, message: "Seller registered successfully!" });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// creat a new shop
-export const createShop = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { name, bio, address, opening_hours, website, category, sellerId } =
-      req.body;
-    if (
-      !name ||
-      !bio ||
-      !address ||
-      !opening_hours ||
-      !website ||
-      !category ||
-      !sellerId
-    ) {
-      return next(new ValidationError("All fields are required!"));
-    }
-
-    const shopData: any = {
-      name,
-      bio,
-      address,
-      opening_hours,
-      category,
-      sellerId,
-    };
-
-    if (website && website.trim() !== "") {
-      shopData.website = website;
-    }
-
-    const shop = await prisma.shops.create({
-      data: shopData,
-    });
-
-    res.status(201).json({
-      success: true,
-      shop,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// create stripe connect account link
-export const createStripeConnectLink = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { sellerId } = req.body;
-    if (!sellerId) return next(new ValidationError("Seller ID is required!"));
-
-    const seller = await prisma.sellers.findUnique({
-      where: {
-        id: sellerId,
-      },
-    });
-    if (!seller) {
-      return next(new ValidationError("Seller is not available with this id!"));
-    }
-
-    const account = await stripe.account.create({
-      type: "express",
-      email: seller?.email,
-      country: "CA",
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
-      },
-    });
-
-    await prisma.sellers.update({
-      where: {
-        id: sellerId,
-      },
-      data: {
-        stripeId: account.id,
-      },
-    });
-
-    const accountLink = await stripe.accountLinks.create({
-      account: account.id,
-      refresh_url: `http://localhost:3000/success`,
-      return_url: `http://localhost:3000/success`,
-      type: "account_onboarding",
-    });
-
-    res.json({ url: accountLink.url });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// login seller
-export const loginSeller = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return next(new ValidationError("Email and password are required"));
-    }
-    const seller = await prisma.sellers.findUnique({ where: { email } });
-    if (!seller) {
-      return next(new ValidationError("Invalid email or password!"));
-    }
-    const isMatch = await bcrypt.compare(password, seller.password!);
-    if (!isMatch) {
-      return next(new ValidationError("Invalid email or password"));
-    }
-
-    res.clearCookie("access_token");
-    res.clearCookie("refresh_token");
-    // Generate access and refresh token
-    const accessToken = jwt.sign(
-      { id: seller.id, role: "seller" },
-      process.env.ACCESS_TOKEN_SECRET as string,
-      { expiresIn: "15m" },
-    );
-    const refreshToken = jwt.sign(
-      { id: seller.id, role: "seller" },
-      process.env.REFRESH_TOKEN_SECRET as string,
-      { expiresIn: "7d" },
-    );
-
-    // store the refresh and access token in an http only secure cookie
-    setCookie(res, "seller_access_token", accessToken);
-    setCookie(res, "seller_refresh_token", refreshToken);
-    res.status(200).json({
-      success: true,
-      message: "Login successful",
-      user: {
-        id: seller.id,
-        name: seller.name,
-        email: seller.email,
-      },
-    });
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// get logged in seller
-export const getSeller = async (
-  req: any,
-  res: Response,
-  next: NextFunction,
-) => {
-  try {
-    const seller = req.seller;
-    res.status(201).json({ success: true, seller });
-  } catch (error) {
-    next(error);
-  }
-};
+  res.status(204).end();
+});

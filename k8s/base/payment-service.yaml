@@ -1,0 +1,53 @@
+# payment-service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  labels: { app.kubernetes.io/name: payment-service, app.kubernetes.io/part-of: eshop }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: payment-service }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: payment-service, app.kubernetes.io/part-of: eshop }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the image's "node" user
+      containers:
+        - name: payment-service
+          image: eshop/payment-service
+          ports:
+            - { name: http, containerPort: 6007 }
+          env:
+            - { name: PORT, value: '6007' }
+          envFrom:
+            - configMapRef: { name: eshop-config }
+            - secretRef: { name: eshop-secrets }
+          # Ready: dependencies (MongoDB, Redis...) answer; traffic waits.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          # Live: the process answers at all; restarted if not.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: '500m', memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  labels: { app.kubernetes.io/name: payment-service, app.kubernetes.io/part-of: eshop }
+spec:
+  selector: { app.kubernetes.io/name: payment-service }
+  ports:
+    - { name: http, port: 6007, targetPort: http }

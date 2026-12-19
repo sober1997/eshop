@@ -1,0 +1,32 @@
+# Settings shared by the backend services. Addresses of MongoDB, Redis
+# and Kafka are the in-cluster ones of the kind overlay; on a managed
+# platform, point them at Atlas, ElastiCache and MSK in an overlay.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eshop-config
+data:
+  LOG_LEVEL: info
+  DATABASE_URL: mongodb://mongodb:27017/eshop?directConnection=true
+  REDIS_DATABASE_URI: redis://redis:6379
+  KAFKA_BROKER: kafka:9092
+  CORS_ORIGINS: http://shop.localhost,http://seller.localhost
+  STOREFRONT_URL: http://shop.localhost
+  SELLER_URL: http://seller.localhost
+  SELLER_UI_URL: http://seller.localhost
+  SMTP_HOST: mailpit
+  SMTP_PORT: '1025'
+  SMTP_FROM: no-reply@eshop.local
+  STORAGE_DRIVER: s3
+  S3_BUCKET: product-images
+  S3_REGION: us-east-1
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_PUBLIC_URL: http://media.localhost/product-images
+  EMBEDDINGS_PROVIDER: local
+  EMBEDDINGS_CACHE_DIR: /app/.cache/models
+  PLATFORM_FEE_BPS: '1000'
+  AUTH_SERVICE_URL: http://auth-service:6001
+  PRODUCT_SERVICE_URL: http://product-service:6003
+  ORDER_SERVICE_URL: http://order-service:6005
+  PAYMENT_SERVICE_URL: http://payment-service:6007
+  REALTIME_SERVICE_URL: http://realtime-service:6008

@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import HeartIcon from "../../../assets/svgs/heart-icon";
 import CartIcon from "../../../assets/svgs/cart-icon";
@@ -10,6 +11,8 @@ import { useStore } from "apps/user-ui/src/store";
 
 const Header = () => {
   const [isCompact, setIsCompact] = useState(false);
+  const [query, setQuery] = useState("");
+  const router = useRouter();
   const wishlist = useStore((state: any) => state.wishlist);
   const cart = useStore((state: any) => state.cart);
   const cartCount =
@@ -55,20 +58,30 @@ const Header = () => {
             </span>
           </Link>
 
-          <div className="relative min-w-0 flex-1">
+          <form
+            role="search"
+            className="relative min-w-0 flex-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const q = query.trim();
+              if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
+            }}
+          >
             <input
-              type="text"
-              placeholder="Search for product..."
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder='Try "warm waterproof jacket under $100"'
               className="h-[42px] w-full rounded-full border border-slate-200 bg-slate-50 px-4 pr-12 text-xs text-slate-700 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 sm:h-[46px] md:h-[52px] md:text-sm"
             />
             <button
-              type="button"
+              type="submit"
               className="absolute right-1.5 top-1/2 flex h-[30px] w-[30px] -translate-y-1/2 items-center justify-center rounded-full bg-[#3489FF] text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-600 sm:h-[34px] sm:w-[34px] md:h-[42px] md:w-[42px]"
               aria-label="Search"
             >
               <Search size={16} className="md:h-[18px] md:w-[18px]" />
             </button>
-          </div>
+          </form>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:gap-4">
             <AccountMenu />

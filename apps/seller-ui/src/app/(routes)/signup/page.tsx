@@ -7,6 +7,7 @@ import axios, { AxiosError } from "axios";
 import { countries } from "apps/seller-ui/src/utils/countries";
 import CreateShop from "apps/seller-ui/src/shared/modules/auth/create-shop";
 import StripeLogo from "apps/seller-ui/src/assets/svgs/stripe-logo";
+import { getApiErrorMessage } from "apps/seller-ui/src/utils/api-error";
 
 const Signup = () => {
   const [activeStep, setActiveStep] = useState(1);
@@ -16,7 +17,6 @@ const Signup = () => {
   const [timer, setTimer] = useState(60);
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [sellerData, setSellerData] = useState<FormData | null>(null);
-  const [sellerId, setSellerId] = useState("");
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const {
@@ -40,7 +40,7 @@ const Signup = () => {
   const signupMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/seller-registration`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/sellers/register`,
         data,
       );
       return response.data;
@@ -58,16 +58,16 @@ const Signup = () => {
     mutationFn: async () => {
       if (!sellerData) return;
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/verify-seller`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/auth/sellers/register/verify`,
         {
           ...sellerData,
           otp: otp.join(""),
         },
+        { withCredentials: true },
       );
       return response.data;
     },
-    onSuccess: (data) => {
-      setSellerId(data?.seller?.id);
+    onSuccess: () => {
       setActiveStep(2);
     },
   });
@@ -99,12 +99,13 @@ const Signup = () => {
   const connectStripe = async () => {
     try {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/create-stripe-link`,
-        { sellerId },
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/sellers/me/stripe-onboarding-link`,
+        {},
+        { withCredentials: true },
       );
 
-      if (response.data.url) {
-        window.location.href = response.data.url;
+      if (response.data.data?.url) {
+        window.location.href = response.data.data.url;
       }
     } catch (error) {
       console.error("Stripe Connection Error:", error);
@@ -271,7 +272,7 @@ const Signup = () => {
                 {signupMutation.isError &&
                   signupMutation.error instanceof AxiosError && (
                     <p className="text-red-500 text-sm mt-2">
-                      {signupMutation.error.response?.data?.message ||
+                      {getApiErrorMessage(signupMutation.error) ||
                         signupMutation.error.message}
                     </p>
                   )}
@@ -319,7 +320,7 @@ const Signup = () => {
                 {verifyOtpMutation?.isError &&
                   verifyOtpMutation.error instanceof AxiosError && (
                     <p className="text-red-500 text-sm mt-2">
-                      {verifyOtpMutation.error.response?.data?.message ||
+                      {getApiErrorMessage(verifyOtpMutation.error) ||
                         verifyOtpMutation.error.message}
                     </p>
                   )}
@@ -328,7 +329,7 @@ const Signup = () => {
           </>
         )}
         {activeStep == 2 && (
-          <CreateShop sellerId={sellerId} setActiveStep={setActiveStep} />
+          <CreateShop setActiveStep={setActiveStep} />
         )}
         {activeStep == 3 && (
           <div className="text-center">

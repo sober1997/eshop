@@ -2,13 +2,14 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
-import { ChevronDown, LogOut } from 'lucide-react';
+import { ChevronDown, LogOut, Package, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import useUser from 'apps/user-ui/src/hooks/useUser';
 import axiosInstance from 'apps/user-ui/src/utils/axiosInstance';
 import ProfileIcon from '../../../assets/svgs/profile-icon';
+import { getApiErrorMessage } from "apps/user-ui/src/utils/api-error";
 
 const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
   const { user, isLoading } = useUser();
@@ -21,7 +22,7 @@ const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
   const router = useRouter();
 
   const logoutMutation = useMutation({
-    mutationFn: () => axiosInstance.post('/api/logout-user'),
+    mutationFn: () => axiosInstance.post('/api/v1/auth/logout'),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: ['user'] });
       setIsOpen(false);
@@ -30,7 +31,7 @@ const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
     },
     onError: (error: AxiosError<{ message?: string }>) => {
       setLogoutError(
-        error.response?.data?.message || 'Unable to sign out. Try again.'
+        getApiErrorMessage(error) || 'Unable to sign out. Try again.'
       );
     },
   });
@@ -144,6 +145,24 @@ const AccountMenu = ({ compact = false }: { compact?: boolean }) => {
             <p className="truncate text-xs text-slate-600">{user.email}</p>
           )}
           <div className="my-3 border-t border-slate-100" />
+          <Link
+            href="/orders"
+            onClick={() => setIsOpen(false)}
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            <Package size={17} aria-hidden="true" />
+            Your orders
+          </Link>
+          {user.role === 'admin' && (
+            <Link
+              href="/admin"
+              onClick={() => setIsOpen(false)}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <Shield size={17} aria-hidden="true" />
+              Admin
+            </Link>
+          )}
           <button
             type="button"
             disabled={logoutMutation.isPending}

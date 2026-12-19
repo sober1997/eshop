@@ -1,0 +1,353 @@
+# Everything for local development, in one command:
+#
+#   docker compose up -d --build
+#
+# Infrastructure (MongoDB, Redis, Kafka, object storage, a mail catcher),
+# migrations, the backend services, the gateway on :8080 and the two
+# frontends on :3000 and :3001. To run the services on the host instead
+# (npm run dev), start only the infrastructure: npm run infra:up.
+
+name: eshop
+
+x-service-build: &service-build
+  context: .
+  dockerfile: docker/service.Dockerfile
+  target: runtime
+
+x-next-build: &next-build
+  context: .
+  dockerfile: docker/next.Dockerfile
+
+x-next-args: &next-args
+  NEXT_PUBLIC_SERVER_URI: http://localhost:${GATEWAY_PORT:-8080}
+  NEXT_PUBLIC_USER_UI_LINK: http://localhost:3000
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+  NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  MEDIA_URL: http://localhost:8333/product-images
+
+x-service-env: &service-env
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: mongodb://mongodb:27017/eshop?directConnection=true
+  REDIS_DATABASE_URI: redis://redis:6379
+  KAFKA_BROKER: kafka:29092
+  # Local-only defaults; set real values in .env for anything shared.
+  ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-local-only-access-token-secret-0123456789}
+  REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:-local-only-refresh-token-secret-0123456789}
+  CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+  STOREFRONT_URL: http://localhost:3000
+  SELLER_URL: http://localhost:3001
+  SELLER_UI_URL: http://localhost:3001
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  SMTP_FROM: no-reply@eshop.local
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
+# Common to the backend services: start after the infrastructure is
+# ready and the migrations have run.
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    mongodb: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    kafka-init: { condition: service_completed_successfully }
+    migrate: { condition: service_completed_successfully }
+
+services:
+  # MongoDB with Atlas Search / Vector Search, running as a single-node
+  # replica set. A replica set is required for multi-document transactions
+  # (and by Prisma for writes).
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ ping: 1 }).ok']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    # appendonly keeps carts and sessions across container restarts.
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Single Kafka broker in KRaft mode (no ZooKeeper). Two listeners:
+  # kafka:29092 for containers on this network, localhost:9092 for
+  # processes on the host.
+  kafka:
+    image: apache/kafka:3.9.1
+    ports:
+      - '9092:9092'
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # One broker, so internal topics cannot have more than one replica.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created explicitly by kafka-init, so a typo in a topic
+      # name fails loudly instead of silently creating a new topic.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ['CMD-SHELL', '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+
+  # Creates the topics the services use, then exits. Keep in step with
+  # allTopics in packages/libs/kafka: each topic plus its .dlq
+  # (dead-letter) topic.
+  kafka-init:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for topic in order-events inventory-events users-events payment-events \
+                     analytics-events order-events.dlq inventory-events.dlq \
+                     users-events.dlq payment-events.dlq analytics-events.dlq; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
+            --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+    restart: 'no'
+
+  # S3-compatible object storage for product images (SeaweedFS), standing
+  # in for AWS S3. The app talks to it with the AWS SDK; anonymous reads
+  # are allowed so the browser can load images by URL. The keys in
+  # infra/seaweedfs/s3.json are for local use only.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    command: ['server', '-ip.bind=0.0.0.0', '-dir=/data', '-s3', '-s3.port=8333', '-s3.config=/etc/seaweedfs/s3.json']
+    ports:
+      - '8333:8333'
+    volumes:
+      - seaweedfs-data:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://localhost:9333/cluster/status || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # Creates the image bucket, then exits.
+  seaweedfs-init:
+    image: chrislusf/seaweedfs:4.57
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-c']
+    # Creates the bucket only if missing, so `docker compose up` can be
+    # run again on an existing volume.
+    command:
+      - |
+        if echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 | grep -q 'product-images'; then
+          echo 'bucket product-images exists'
+        else
+          echo 's3.bucket.create -name product-images' | weed shell -master=seaweedfs:9333
+        fi
+    restart: 'no'
+
+  # Catches every email the app sends. Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+
+  # --- Application ---------------------------------------------------------
+  # Built from docker/service.Dockerfile and docker/next.Dockerfile. Secrets
+  # and Stripe keys come from .env when set there, otherwise local-only
+  # defaults apply. Connection strings always point at the containers above,
+  # never at whatever .env names.
+
+  # Applies database migrations (validators, indexes, the vector index),
+  # then exits. Seed demo data with:
+  #   docker compose run --rm migrate npm run db:seed
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/service.Dockerfile
+      target: tools
+    image: eshop/tools:local
+    environment:
+      DATABASE_URL: mongodb://mongodb:27017/eshop?directConnection=true
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: 'no'
+
+  auth-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: auth-service } }
+    image: eshop/auth-service:local
+    environment:
+      <<: *service-env
+      PORT: 6001
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6001/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  product-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: product-service } }
+    image: eshop/product-service:local
+    environment:
+      <<: *service-env
+      PORT: 6003
+      STORAGE_DRIVER: s3
+      S3_BUCKET: product-images
+      S3_REGION: us-east-1
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_PUBLIC_URL: http://localhost:8333/product-images
+      S3_ACCESS_KEY_ID: eshop-local
+      S3_SECRET_ACCESS_KEY: eshop-local-secret
+      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-local}
+      EMBEDDINGS_CACHE_DIR: /app/.cache/models
+    volumes:
+      # The embedding model, downloaded on first use.
+      - models:/app/.cache
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6003/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  order-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: order-service } }
+    image: eshop/order-service:local
+    environment:
+      <<: *service-env
+      PORT: 6005
+      PRODUCT_SERVICE_URL: http://product-service:6003
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6005/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  payment-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: payment-service } }
+    image: eshop/payment-service:local
+    environment:
+      <<: *service-env
+      PORT: 6007
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PLATFORM_FEE_BPS: ${PLATFORM_FEE_BPS:-1000}
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6007/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  notification-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: notification-service } }
+    image: eshop/notification-service:local
+    environment:
+      <<: *service-env
+      PORT: 6006
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6006/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  analytics-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: analytics-service } }
+    image: eshop/analytics-service:local
+    environment:
+      <<: *service-env
+      PORT: 6004
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6004/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  realtime-service:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: realtime-service } }
+    image: eshop/realtime-service:local
+    environment:
+      <<: *service-env
+      PORT: 6008
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:6008/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  # The single entry point for the browser: REST under /api/v1 and the
+  # WebSocket at /socket.io. GATEWAY_PORT changes the host port (and the
+  # address the frontends are built with).
+  api-gateway:
+    <<: *service
+    build: { <<: *service-build, args: { SERVICE: api-gateway } }
+    image: eshop/api-gateway:local
+    ports:
+      - '${GATEWAY_PORT:-8080}:8080'
+    environment:
+      <<: *service-env
+      PORT: 8080
+      AUTH_SERVICE_URL: http://auth-service:6001
+      PRODUCT_SERVICE_URL: http://product-service:6003
+      ORDER_SERVICE_URL: http://order-service:6005
+      PAYMENT_SERVICE_URL: http://payment-service:6007
+      REALTIME_SERVICE_URL: http://realtime-service:6008
+    depends_on:
+      auth-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+      order-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      realtime-service: { condition: service_healthy }
+    healthcheck: { <<: *healthcheck, test: ['CMD', 'node', '-e', "fetch('http://localhost:8080/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"] }
+
+  user-ui:
+    build:
+      <<: *next-build
+      args:
+        <<: *next-args
+        APP: user-ui
+    image: eshop/user-ui:local
+    ports:
+      - '3000:3000'
+    environment:
+      # Server components call the gateway inside the network.
+      INTERNAL_API_URL: http://api-gateway:8080
+    depends_on:
+      api-gateway: { condition: service_started }
+    restart: unless-stopped
+
+  seller-ui:
+    build:
+      <<: *next-build
+      args:
+        <<: *next-args
+        APP: seller-ui
+    image: eshop/seller-ui:local
+    ports:
+      - '3001:3000'
+    environment:
+      INTERNAL_API_URL: http://api-gateway:8080
+    depends_on:
+      api-gateway: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  mongodb-data:
+  mongodb-config:
+  redis-data:
+  kafka-data:
+  seaweedfs-data:
+  models:

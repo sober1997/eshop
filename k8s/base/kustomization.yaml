@@ -1,0 +1,20 @@
+# The application: one Deployment and Service per service, shared
+# configuration, the migration Job, the Ingress and autoscalers.
+# Infrastructure and secrets come from an overlay (see ../overlays/kind).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - config.yaml
+  - migrate-job.yaml
+  - auth-service.yaml
+  - product-service.yaml
+  - order-service.yaml
+  - payment-service.yaml
+  - notification-service.yaml
+  - analytics-service.yaml
+  - realtime-service.yaml
+  - api-gateway.yaml
+  - user-ui.yaml
+  - seller-ui.yaml
+  - ingress.yaml
+  - hpa.yaml

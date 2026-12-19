@@ -5,10 +5,8 @@ import React from "react";
 import { useForm } from "react-hook-form";
 
 const CreateShop = ({
-  sellerId,
   setActiveStep,
 }: {
-  sellerId: string;
   setActiveStep: (step: number) => void;
 }) => {
   const {
@@ -20,8 +18,9 @@ const CreateShop = ({
   const shopCreateMutation = useMutation({
     mutationFn: async (data: FormData) => {
       const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/create-shop`,
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/api/v1/sellers/me/shop`,
         data,
+        { withCredentials: true },
       );
       return response.data;
     },
@@ -31,8 +30,7 @@ const CreateShop = ({
   });
 
   const onSubmit = async (data: any) => {
-    const shopData = { ...data, sellerId };
-    shopCreateMutation.mutate(shopData);
+    shopCreateMutation.mutate(data);
   };
 
   const countWords = (text: string) => text.trim().split(/\s+/).length;

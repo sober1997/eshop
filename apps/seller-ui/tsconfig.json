@@ -20,7 +20,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@packages/*": ["packages/*"]
     },
     "outDir": "dist",
     "rootDir": "../../",
@@ -38,6 +39,7 @@
     "next-env.d.ts"
   ],
   "exclude": [
+    "../../packages/**/*.spec.ts",
     "out-tsc",
     "dist",
     "node_modules",

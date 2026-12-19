@@ -1,11 +1,20 @@
 import axiosInstance from 'apps/user-ui/src/utils/axiosInstance';
 import React from 'react';
 import { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { isAxiosError } from 'axios';
 import ProductDetails from 'apps/user-ui/src/shared/modules/product/product-details';
 
 async function fetchProductDetails(slug: string) {
-  const response = await axiosInstance.get(`/product/api/get-product/${slug}`);
-  return response.data.product;
+  try {
+    const response = await axiosInstance.get(
+      `/api/v1/products/${encodeURIComponent(slug)}`
+    );
+    return response.data.data;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) notFound();
+    throw error;
+  }
 }
 
 export async function generateMetadata({
