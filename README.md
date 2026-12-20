@@ -170,7 +170,7 @@ MongoDB, Redis, Kafka), migrations on an empty database with index-plan
 checks, service and frontend builds, and validation of the compose file
 and the rendered Kubernetes manifests (kubeconform). It then builds every
 image; on `main` the images are pushed to GitHub Container Registry
-(`ghcr.io/<owner>/<repo>/<image>`), tagged with the commit SHA.
+(`ghcr.io/<owner>/<repo>-<image>`), tagged with the commit SHA.
 
 ## Google sign-in
 

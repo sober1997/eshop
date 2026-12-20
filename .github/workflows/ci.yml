@@ -148,7 +148,7 @@ jobs:
               echo "args=SERVICE=${{ matrix.image }}" >> "$GITHUB_OUTPUT" ;;
           esac
           # Registry paths must be lowercase.
-          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
       # Every push builds the image; pushes to main also publish it,
       # tagged with the commit and "latest".
       - uses: docker/build-push-action@v6
